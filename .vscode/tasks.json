@@ -1,0 +1,77 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "agent-runtime",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoLogo",
+        "-NoExit",
+        "-Command",
+        "Set-Location -LiteralPath '${workspaceFolder}\\agent-runtime'"
+      ],
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "runOn": "folderOpen",
+        "instanceLimit": 1
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "never",
+        "focus": false,
+        "showReuseMessage": false,
+        "clear": false
+      }
+    },
+    {
+      "label": "agent-electron",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoLogo",
+        "-NoExit",
+        "-Command",
+        "Set-Location -LiteralPath '${workspaceFolder}\\agent-electron'"
+      ],
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "runOn": "folderOpen",
+        "instanceLimit": 1
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "never",
+        "focus": false,
+        "showReuseMessage": false,
+        "clear": false
+      }
+    },
+    {
+      "label": "agent-ui",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoLogo",
+        "-NoExit",
+        "-Command",
+        "Set-Location -LiteralPath '${workspaceFolder}\\agent-ui'"
+      ],
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "runOn": "folderOpen",
+        "instanceLimit": 1
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "never",
+        "focus": false,
+        "showReuseMessage": false,
+        "clear": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,426 @@
+import type AgentSession from "./agent-session.js";
+import type WorkspaceContext from "./workspace-context.js";
+import fs from "node:fs/promises"
+import path from "node:path"
+import { getShellEnvironment } from "../clients/shell-environment.js";
+import type { LLMMessage , UserMessage } from "../types/types.js";
+import {v4 as uuidv4} from 'uuid';
+import { getContextWindow, getLLMModelInfo, llmClient } from "../utils/llm-client.js";
+import type { ChatCompletionCreateParamsStreaming } from "openai/resources";
+import ShellClient from "../clients/shell-client.js";
+import { RESOURCES_DIR } from "../utils/path-utils.js";
+
+export type ToolCallAction = {
+    index?: number
+    id?: string
+    type?: string
+    function: {
+       name: string
+       arguments: string
+    },
+    extra_content?: any
+}
+
+
+class AgentLoop {
+
+    private async callActions(workSpaceContext:WorkspaceContext,actions:ToolCallAction[],session:AgentSession):Promise<{role:"tool",tool_call_id:string,content:string}[]>{
+        const results:{role:"tool",tool_call_id:string,content:string}[] = []
+        for(const action of actions){
+            let content:string = "";
+            try{
+                const args = JSON.parse(action.function.arguments)
+                if(action.function.name === "file_imageRead"){
+                    // args.model = session.getModel()
+                }
+                if(session.activeResponse.stopRequest){
+                    content = JSON.stringify({
+                        success: false,
+                        error: `用户主动请求终止当前任务，本工具未执行，请停止后续工具调用。`,
+                        suggestion:`自然地向用户确认终止原因，询问用户是希望调整当前方案、修改需求，还是不再继续。`
+                    })
+                }else{
+                    let res = await workSpaceContext.toolManager.callToolWithPrefix(action.function.name,args)
+                    res = res || {success:false,message:"工具已执行，但未返回结果。"}
+                    content = JSON.stringify(res);
+                }
+            }catch(e){
+                content = JSON.stringify({
+                    success:false,
+                    message: e instanceof Error ? e.message : String(e)
+                })
+            }
+            results.push({"role":"tool",tool_call_id:action.id||'',content})
+            console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
+        }
+        return results
+    }  
+
+    
+    private async loadSystemPrompt(name:string): Promise<string> {
+
+        const filePath = path.join(RESOURCES_DIR,`prompts/system/${name}`)
+
+        return await fs.readFile(filePath, "utf-8")
+    }
+
+
+    private async buildSystemPrompt(workSpaceContext:WorkspaceContext,session:AgentSession):Promise<string>{
+        let systemPrompt = await this.loadSystemPrompt("sys-prompt.md")   
+        const skills = await workSpaceContext.skillClient.listSkills(false);
+        systemPrompt = systemPrompt.replace("{AVAILABLE_SKILLS}",JSON.stringify(skills))
+                                   .replace("{SHELL_ENV}","```json\n"
+                                                            +JSON.stringify(getShellEnvironment(),null, 2)+
+                                                          "\n```")
+                                   .replace("{DEPEND_COMMAND}",(await ShellClient.getRuntimeDependencyCommands())
+                                                                            .map(command => `- ${command}`)
+                                                                            .join("\n")
+                                           )
+        return systemPrompt
+    }
+
+
+    private async buildLLMMessageFromUserMessage(userMessage:UserMessage,workspaceContext:WorkspaceContext):Promise<LLMMessage>{
+        if(userMessage.attachments && userMessage.attachments.length > 0){
+            userMessage.attachments.forEach(attachment => {
+                attachment.path = path.resolve(workspaceContext.workspacePath, attachment.path)
+            })
+            const llmMessage:LLMMessage = {
+                                            role:"user",
+                                            content:userMessage.content + "\n" + JSON.stringify(userMessage.attachments),
+                                          }
+            return llmMessage
+        }
+        return {role:"user",content:userMessage.content}
+    }
+  
+
+    async run(agentContext:{ message:UserMessage, workSpaceContext:WorkspaceContext,session:AgentSession } ){
+
+        if(!agentContext.session.activeResponse.isComplete){
+            agentContext.session.emit("message",{
+                uuid:uuidv4(),
+                content:"对话未结束，不能发起新对话。",
+                from:"server",
+                complete:true
+            })
+            return;
+        }
+
+        const activeResponse = agentContext.session.activeResponse;
+        activeResponse.replyUUID = uuidv4();
+
+        // 给前端回复个空字符串，让显示loading
+        agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                             content:"\n\n",
+                                             from:"server",
+                                             complete:false
+                                            });
+        
+        const modelInfo = await getLLMModelInfo()
+        const model = modelInfo?.modelId || "";
+        // const model = agentContext.message.model
+        // agentContext.session.setModel(model);
+        if(!agentContext.session.getSessionTitle()){
+            agentContext.session.setSessionTitle(agentContext.message.content)
+        }
+        agentContext.session.setRunning(true);
+        
+        
+        const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
+        console.log(systemPrompt)
+
+        const theRoundLLMMessages:LLMMessage[] = [];
+        // 添加系统提示词
+        theRoundLLMMessages.push({role:"system",content:systemPrompt});
+
+        // 添加历史上下文消息
+        theRoundLLMMessages.push(...agentContext.session.getLLMMessages());
+
+        // 持久化用户消息
+        await agentContext.session.appendUserMessage(agentContext.message);
+
+        // 添加用户llm消息。并持久化
+        const userLLMMessage = await this.buildLLMMessageFromUserMessage(agentContext.message,agentContext.workSpaceContext);
+        theRoundLLMMessages.push(userLLMMessage);
+        await agentContext.session.appendLLMMessage(userLLMMessage);
+
+        // agent mode 切换，告诉模型
+        if(agentContext.message.agentMode != agentContext.session.getAgentMode()){
+            const agentModeChangeMessage:LLMMessage = {role:"user",content:`AgentMode:${agentContext.message.agentMode}。当前 Agent 已切换至 ${agentContext.message.agentMode} 模式。`};
+            theRoundLLMMessages.push(agentModeChangeMessage);
+            await agentContext.session.appendLLMMessage(agentModeChangeMessage);
+        }
+
+        // 设置sessoin AgentMode
+        agentContext.session.setAgentMode(agentContext.message.agentMode)
+        
+
+        activeResponse.isComplete = false;
+        activeResponse.stopRequest = false;
+        activeResponse.completeBuffer = "";
+
+        while(!activeResponse.isComplete){
+
+            let toolCallStarted = false;
+            let hasPreviousToolCall = false
+            let frontBuffer = ""
+
+            let thinkingStarted = false
+
+            const toolCalls = new Map<string, ToolCallAction>()
+            const tools = await agentContext.workSpaceContext.toolManager.toolsScheme();
+            try{
+                
+                const request:ChatCompletionCreateParamsStreaming = {
+                    model,
+                    messages: theRoundLLMMessages as any[],
+                    stream: true,
+                    stream_options: {
+                       include_usage: true
+                    },
+                    tools,
+                    tool_choice:"auto"
+                }
+                if (model === "gpt-6-luna" || model === "gpt-6-sol") {
+                    request.reasoning_effort = "none"
+                }
+
+                let stream  = await llmClient.chat.completions.create(request,
+                    {
+                        headers: {
+                            "X-Model-Info": JSON.stringify(modelInfo)
+                        }
+                    }
+                );
+
+                const assistantOut:LLMMessage = {role:"assistant",content:"",tool_calls:[]};
+                
+                for await (const chunk of stream) {
+                    if (chunk.usage) {
+                       const total_tokens = chunk.usage.total_tokens
+                       // 实时给前端发送数据
+                       agentContext.session.emit("chat:usage",{total_tokens,contextWindow:getContextWindow(model)});
+                    }
+
+                    const delta = chunk.choices?.[0]?.delta as any
+                    if (!delta) {
+                        continue
+                    }
+
+                    // 思考内容
+                    if (delta?.reasoning_content) {
+                        if (!thinkingStarted) {
+                            thinkingStarted = true
+                            agentContext.session.emit("thinking",true);
+                        }
+                    }else{
+                        // thinking 流完了，如果 thinkingStarted == true ，需要补发最后的结束标识
+                        if(thinkingStarted){
+                            thinkingStarted = false
+                            agentContext.session.emit("thinking",false);
+                        }   
+                    }
+
+                    // 普通文本
+                    if (delta.content) {
+                        // 实时给前端发送数据
+                        activeResponse.completeBuffer += delta.content
+                        assistantOut.content += delta.content
+                        frontBuffer += delta.content
+                        if(frontBuffer.length >= 50){
+                            agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                                                content:frontBuffer,
+                                                                from:"server",
+                                                                complete:false
+                                                                });
+                            frontBuffer = ""
+                        }
+                    }
+
+                    // Tool Calls
+                    if (delta.tool_calls) {
+                        if (!toolCallStarted) {
+                            toolCallStarted = true
+                            activeResponse.completeBuffer += "\n\n```json\n"
+                            frontBuffer += "\n\n```json\n"
+                        }
+                        for (const toolCall of delta.tool_calls) {
+
+                            let toolKey: string
+                            // 优先 index
+                            if (toolCall.index !== undefined && toolCall.index !== null) {
+                                toolKey = `index:${toolCall.index}`
+                            }
+                            // 没有 index，再使用 id
+                            else if (toolCall.id) {
+                                toolKey = `id:${toolCall.id}`
+                            }
+                            // 两个都没有，无法确定属于哪个 tool call
+                            else {
+                                continue
+                            }
+
+                            if (toolCall.function?.name) {
+                                if (hasPreviousToolCall) {
+                                    activeResponse.completeBuffer += " | "
+                                    frontBuffer += " | "
+                                }
+                                activeResponse.completeBuffer += `"${toolCall.function.name}":`
+                                frontBuffer += `"${toolCall.function.name}":`
+
+                                hasPreviousToolCall = true
+                            }
+                            if (toolCall.function?.arguments) {
+                                activeResponse.completeBuffer += toolCall.function.arguments
+                                frontBuffer += toolCall.function.arguments
+                            }
+
+                            let current:ToolCallAction | undefined = toolCalls.get(toolKey)
+
+                            if (!current) {
+                                current = {
+                                    index: toolCall.index,
+                                    id: toolCall.id as string,
+                                    type: toolCall.type as string,
+                                    function: {
+                                        name: toolCall.function?.name ?? "",
+                                        arguments: toolCall.function?.arguments ?? ""
+                                    },
+                                    extra_content: (toolCall as any).extra_content
+                                }
+                                toolCalls.set(toolKey, current)
+                            } else {
+                                if (toolCall.id) {
+                                    current.id = toolCall.id
+                                }
+                                if (toolCall.type) {
+                                    current.type = toolCall.type
+                                }
+                                if (toolCall.function?.name) {
+                                    current.function.name = toolCall.function.name
+                                }
+                                if (toolCall.function?.arguments) {
+                                    current.function.arguments += toolCall.function.arguments
+                                }
+                                if ((toolCall as any).extra_content) {
+                                    current.extra_content = (toolCall as any).extra_content
+                                }
+                            }
+
+                            if (frontBuffer.length >= 200) {
+                                agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                                                     content:frontBuffer,
+                                                                     from:"server",
+                                                                     complete:false
+                                                                    });
+                                frontBuffer = ""
+                            }
+                        }
+                    }
+
+                    if (chunk.choices[0]?.finish_reason) {
+                        console.log('[LLM] finish_reason:', chunk.choices[0].finish_reason)
+                    }
+                }
+
+                // 流完了，如果 toolCallStarted == true ，需要补发最后的结束标识
+                if(toolCallStarted){
+                    activeResponse.completeBuffer += "\n```\n\n"
+                    frontBuffer += "\n```\n\n"
+                }
+                // 只要流完了，就要把 fontBuffer 发给前端，避免最后一段内容没有发出去
+                agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                                     content:frontBuffer,
+                                                     from:"server",
+                                                     complete:false
+                                                    });
+                frontBuffer = ""
+
+                
+
+                if(toolCalls.size > 0){
+                    assistantOut.tool_calls = Array.from(toolCalls.values())
+                     // 找到工具后，让前端先换个行
+                    agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                                         content:"\n\n",
+                                                         from:"server",
+                                                         complete:false
+                                                        });
+                    activeResponse.completeBuffer += "\n\n"
+
+                    // 把模型请求的toolCall内容注入到上下文，不然模型不知道自己说了啥。并持久化(file会改写)
+                    const actionLLM:LLMMessage = assistantOut
+                    theRoundLLMMessages.push(actionLLM)
+                    await agentContext.session.appendLLMMessage(actionLLM);
+
+                    const actionResults = await this.callActions( agentContext.workSpaceContext, Array.from(toolCalls.values()), agentContext.session);
+                    for(const actionResult of actionResults){
+                        //本轮添加工具结果 ， 并持久化 (file会改写)
+                        theRoundLLMMessages.push(actionResult)
+                        await agentContext.session.appendLLMMessage(actionResult,Array.from(toolCalls.values()));
+                    }
+                }else{
+                    assistantOut.tool_calls = undefined;
+                     // 将最终回复注入上下文。并持久化
+                    const resLLM:LLMMessage = assistantOut
+                    theRoundLLMMessages.push(resLLM)
+                    await agentContext.session.appendLLMMessage(resLLM);
+
+                    // 持久化最终回复，用于查询历史消息
+                    await agentContext.session.appendUserMessage({uuid:activeResponse.replyUUID,
+                                                                  content:activeResponse.completeBuffer,
+                                                                  model,
+                                                                  agentMode:agentContext.message.agentMode,
+                                                                  from:"server",
+                                                                  complete:true
+                                                                 });
+
+                    activeResponse.isComplete = true;
+                    activeResponse.stopRequest = false;
+                    agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                                                         content:"",
+                                                         from:"server",
+                                                         complete:true
+                                                        });
+                }
+
+            }catch(e){
+
+                if(toolCallStarted){
+                    activeResponse.completeBuffer += "\n```\n\n"
+                    frontBuffer += "\n```\n\n"
+                }
+                
+                activeResponse.isComplete = true
+                activeResponse.stopRequest = false;
+
+                let errorContent = `\n\n\`\`\`log\n${e instanceof Error ? e.message : String(e)}\n\`\`\`\n`
+                activeResponse.completeBuffer += errorContent
+                frontBuffer += errorContent
+                // 持久化completeBuffer，用于查询历史消息
+                await agentContext.session.appendUserMessage({ uuid:activeResponse.replyUUID,
+                                                               content:activeResponse.completeBuffer,
+                                                               model,
+                                                               agentMode:agentContext.message.agentMode,
+                                                               from:"server",
+                                                               complete:true
+                                                              });
+                // 给前端发送错误消息
+                agentContext.session.emit("message",{ uuid:activeResponse.replyUUID,
+                                                      content:frontBuffer,
+                                                      from:"server",
+                                                      complete:true
+                                                    });
+                frontBuffer = ""
+                console.log(`\nsession id:${agentContext.session.sessionId} error ------->: ${e} \n`);
+            }
+        }
+
+        agentContext.session.setRunning(false)
+    }
+
+}
+
+const agentLoop = new AgentLoop()
+export default agentLoop

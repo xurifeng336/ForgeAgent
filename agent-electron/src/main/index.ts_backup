@@ -1,0 +1,60 @@
+import { app, BrowserWindow } from 'electron'
+import AgentRuntime from 'agent-runtime'
+import { session } from 'electron'
+
+app.setName('深蓝矩阵')
+app.disableHardwareAcceleration()
+const agentRuntime = new AgentRuntime({
+    version: app.getVersion(),
+    isProduction: app.isPackaged,
+    isElectron: true
+})
+agentRuntime.start(8972)
+
+function createWindow(): void {
+
+  const mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1280,
+    minHeight: 800,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#242424'
+  })
+
+  mainWindow.on('ready-to-show', () => {
+    mainWindow.show()
+    session.defaultSession.webRequest.onHeadersReceived(
+        (details, callback) => {
+          const headers = details.responseHeaders ?? {}
+          for (const key of Object.keys(headers)) {
+            const name = key.toLowerCase()
+
+            if (
+              name === 'x-frame-options' ||
+              name === 'content-security-policy'
+            ) {
+              delete headers[key]
+            }
+          }
+          callback({ responseHeaders: headers })
+        }
+    )
+  })
+
+  mainWindow.loadURL('https://agent-ui.363637.xyz/agent')
+  // mainWindow.loadURL('http://localhost:8875/agent')
+  // mainWindow.webContents.openDevTools()
+}
+
+app.whenReady().then(() => {
+  createWindow()
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit()
+  }
+})
+

@@ -1,0 +1,59 @@
+appId: com.shenlanjuzhen.forgeagent
+productName: ForgeAgent
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+
+
+  - '!node_modules/agent-runtime/src/**'
+  - '!node_modules/agent-runtime/resources/**'
+  - '!**/*.map'
+  - '!node_modules/officeparser/dist/officeparser.browser*'
+  - '!node_modules/@rollup/rollup-win32-x64-gnu/**'
+  - '!node_modules/@napi-rs/canvas/**'
+  - '!node_modules/@napi-rs/canvas-win32-x64-msvc/**'
+  # orc 相关配置移除，需要开启的时候修改这块
+  - '!node_modules/tesseract.js-core/*.wasm'
+  - '!node_modules/tesseract.js-core/*.wasm.js'
+  - '!node_modules/agent-runtime/eng.traineddata'
+  - '!node_modules/agent-runtime/chi_sim.traineddata'
+
+
+asarUnpack:
+  - resources/**
+win:
+  executableName: ForgeAgent
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+mac:
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    - NSCameraUsageDescription: Application requests access to the device's camera.
+    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+  notarize: false
+dmg:
+  artifactName: ${name}-${version}.${ext}
+linux:
+  target:
+    - AppImage
+    - snap
+    - deb
+  maintainer: electronjs.org
+  category: Utility
+appImage:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false
+publish:
+  provider: generic
+  url: https://example.com/auto-updates

@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+.ruff_cache/
+venv/
+.venv/
+
+
+# Build outputs
+build/
+wheels/
+dist/
+dist-ssr/
+
+
+# Node.js
+node_modules/
+
+
+# IDE
+.gradle/
+local.properties
+.idea/
+
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+
+# Temporary files
+*.tmp
+*.bak
+
+
+# OS
+.DS_Store
+Thumbs.db
+
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

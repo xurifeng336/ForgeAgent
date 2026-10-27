@@ -1,0 +1,8 @@
+{
+  "name": "ForgeAgent",
+  "private": true,
+  "workspaces": [
+    "agent-runtime",
+    "agent-electron"
+  ]
+}

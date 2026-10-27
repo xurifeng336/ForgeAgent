@@ -1,0 +1,81 @@
+html {
+  /* 默认：PC 端固定 16px */
+  font-size: 16px;
+}
+
+/* @media (max-width: 768px) {
+  html {
+    font-size: calc(100vw / 375 * 16);
+  }
+} */
+
+:root {
+  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5 !important;
+  font-weight: 400;
+
+  color-scheme: light dark;
+  color: rgba(255, 255, 255, 0.87);
+  background-color: #242424;
+
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark-mode{
+  /* 滑块颜色: 浅灰 | 轨道颜色: 极深灰 */
+  scrollbar-color: #616161 #2d2d2d;
+
+  --background-color:#242424;
+  --color:rgba(255, 255, 255, 0.87);
+  --second-color:rgba(235, 235, 235, .6);
+  --user-msg-bg:#2c2c2c;
+  --input-bg:#2c2c2e;
+}
+
+.light-mode{
+  /* 滑块颜色: 中灰 | 轨道颜色: 浅灰 */
+  scrollbar-color: #a0a0a0 #f1f1f1;
+  
+  --background-color:white;
+  --color:#0f1115;
+  --user-msg-bg:#edf3fe;
+  --input-bg:white;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--background-color);
+  color: var(--color);
+}
+
+#app {
+  /* max-width: 1280px; */
+  margin: 0 auto;
+}
+
+
+/* 全局滚动条样式 */ 
+* { 
+    scrollbar-width: auto;
+    scrollbar-color: auto; 
+  } 
+  
+*::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+    background-color: #2D2D2D;
+    border-radius: 4px;
+}
+
+*::-webkit-scrollbar-thumb {
+    background-color: #555555;
+    border-radius: 4px;
+    border: 2px solid #2b2b2b;
+}

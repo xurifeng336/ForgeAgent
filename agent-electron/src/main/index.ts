@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 
 app.setName('深蓝矩阵')
-// app.disableHardwareAcceleration()
 
 // 1. 单实例锁：必须在 Runtime 初始化之前获取
 const gotTheLock = app.requestSingleInstanceLock()
@@ -87,8 +86,10 @@ if (!gotTheLock) {
       mainWindow = null
     })
 
-    // mainWindow.loadURL('https://agent-ui.363637.xyz/agent')
-    mainWindow.loadURL('http://localhost:8875/agent')
+    const uiUrl = app.isPackaged ? 'https://agent-ui.363637.xyz/agent' 
+                                 : 'http://localhost:8875/agent'
+    mainWindow.loadURL(uiUrl)
+    
   }
 
   // 4. Electron 就绪后创建窗口

@@ -586,6 +586,9 @@ export default class AgentRunTime {
                     if(!workspaceContext.terminals.has(terminalId)) {
                       const terminal = new Terminal(workspacePath as string)  
                       await terminal.start()
+                      terminal.on("exit",()=>{
+                        workspaceContext.terminals.delete(terminalId);
+                      })
                       workspaceContext.terminals.set(terminalId,terminal)
                     }
                     const {cols,rows} = msg.data;

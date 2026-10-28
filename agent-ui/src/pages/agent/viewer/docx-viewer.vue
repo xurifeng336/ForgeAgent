@@ -1,10 +1,12 @@
 <template>
-    <div style="height: 100%;padding: 0px 10px;">
-         <vue-office-docx
-            :src="previewUrl"
-            @rendered="loading = false"
-            style="height: 100%;width: 100%;"
-       />
+    <div style="height: 100%;padding: 0px 10px;display: flex; justify-content: center;">
+        <div style="max-width: 700px;flex: 1;">
+            <vue-office-docx
+                        :src="previewUrl"
+                        @rendered="loading = false"
+                        style="height: 100%;width: 100%;"
+                    />
+        </div>
     </div>
     <div style="height: 100%;width: 100%;
                  position: absolute;z-index: 10000;
@@ -33,5 +35,10 @@ defineProps(['previewUrl'])
 .docx-wrapper{
     padding: 0px !important;
     background: #242424 !important;
+}
+
+.docx-wrapper .docx{
+    width:100% !important;
+    padding: 30px 40px !important;
 }
 </style>

@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>DOCX Viewer</title><script type="module" crossorigin src="./0.9.0/iie-preview-docx-viewer.min.js"></script><link rel="stylesheet" crossorigin href="./0.9.0/iie-preview-docx-viewer.min.css"></head><body><div id="app" class="app"><header id="toolbar" class="toolbar" hidden><div class="toolbar-left"><button id="toggle-thumbs" class="tbtn" type="button" title="缩略图"><svg  width="16" height="16" fill="none" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M21 5H11v14h10zM3 5h6v14H3zm0-2a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm2 4.25a.75.75 0 0 0 0 1.5h2a.75.75 0 0 0 0-1.5zm-.75 3.5A.75.75 0 0 1 5 10h2a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75m.75 2a.75.75 0 0 0 0 1.5h2a.75.75 0 0 0 0-1.5z" clip-rule="evenodd"></path></svg></button><span class="toolbar-divider"></span><span id="pager" class="pager"><button id="prev-page" class="tbtn" type="button" title="上一页"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path
+d="M3 10l5-5 5 5"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+stroke-linejoin="round"
+/></svg></button><span class="page-info"><input
+id="page-input"
+class="page-input"
+type="number"
+min="1"
+step="1"
+value="1"
+aria-label="当前页码"
+/><span class="page-total">/ <span id="page-total">–</span></span></span><button id="next-page" class="tbtn" type="button" title="下一页"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path
+d="M3 6l5 5 5-5"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+stroke-linejoin="round"
+/></svg></button></span></div><div class="toolbar-center"><div class="zoom-group"><button id="zoom-out" class="tbtn" type="button" title="缩小"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5" /><path
+d="M4.8 7h4.4M10.2 10.2L14 14"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+/></svg></button><div class="scale-select"><button id="scale-display" class="tbtn scale-display" type="button"><span id="scale-label">适应宽度</span><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path
+d="M2 3.5l3 3 3-3"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+stroke-linejoin="round"
+/></svg></button><div id="scale-dropdown" class="dropdown" hidden><button type="button" data-scale="fit" class="selected">适应宽度</button><button type="button" data-scale="0.5">50%</button><button type="button" data-scale="0.75">75%</button><button type="button" data-scale="1">100%</button><button type="button" data-scale="1.25">125%</button><button type="button" data-scale="1.5">150%</button><button type="button" data-scale="2">200%</button></div></div><button id="zoom-in" class="tbtn" type="button" title="放大"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5" /><path
+d="M4.8 7h4.4M7 4.8v4.4M10.2 10.2L14 14"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+/></svg></button></div></div><div class="toolbar-right"><button id="open-file" style="display: none;" class="tbtn" type="button" title="打开文档"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path
+d="M2 5.2A1.7 1.7 0 0 1 3.7 3.5h2.5l1.5 1.7h4.6a1.7 1.7 0 0 1 1.7 1.7v4.4a1.7 1.7 0 0 1-1.7 1.7H3.7A1.7 1.7 0 0 1 2 11.3V5.2Z"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linejoin="round"
+/></svg></button><button id="download" style="display: none;" class="tbtn" type="button" title="下载文档"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path
+d="M8 2.5V10M8 10L4.8 6.8 8 10l3.2-3.2M2.5 13.5h11"
+stroke="currentColor"
+stroke-width="1.5"
+stroke-linecap="round"
+stroke-linejoin="round"
+/></svg></button></div></header><div id="error-banner" class="error-banner" hidden><strong id="error-title"></strong><span id="error-detail"></span></div><div class="body"><aside id="thumbs" class="thumbs" hidden aria-label="页面缩略图"></aside><main id="stage" class="stage"><div id="empty" class="empty"><label id="drop-zone" class="drop-zone" for="file-input"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="empty-title">选择或拖入 DOCX 文件</span><span class="empty-hint">文档只在本地浏览器内解析,不会上传到服务器</span></label><input type="file" id="file-input" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden /><p class="empty-example">也可以通过地址栏参数加载:<code>viewer.html?file=https://example.com/document.docx</code></p></div><div id="loading" class="loading" hidden><div class="spinner"></div><p>加载中…</p></div><div id="document" class="document"></div></main></div><div
+id="password-modal"
+class="password-modal"
+role="dialog"
+aria-modal="true"
+aria-label="文档需要密码"
+hidden
+><form id="password-form" class="password-card"><h2 class="password-title">文档已加密</h2><p class="password-hint">「<span id="password-file-name">文档</span>」需要密码才能打开。</p><input
+id="password-input"
+class="password-input"
+type="password"
+autocomplete="current-password"
+placeholder="请输入文档密码"
+/><p id="password-error" class="password-error" hidden>密码不正确，请重试。</p><div class="password-actions"><button id="password-cancel" class="password-btn" type="button">取消</button><button id="password-submit" class="password-btn primary" type="submit">确定</button></div></form></div></div></body></html>

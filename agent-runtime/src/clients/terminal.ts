@@ -66,6 +66,10 @@ export default class Terminal{
             this.dataCallBacks.get('data')?.(data)
             this.appendHistory(data)
         })
+
+        this.ptyProcess.onExit(()=>{
+            this.dataCallBacks.get("exit")?.()
+        })
     }
 
     public getHistory(){

@@ -24,7 +24,7 @@ const loading = ref(true)
 const props = defineProps(['previewUrl'])
 
 const viewerUrl = computed(() =>
-  `/pdfjs/web/viewer.html?v=2&file=${
+  `/pdfjs/web/viewer.html?file=${
     encodeURIComponent(props.previewUrl)
   }`
 )

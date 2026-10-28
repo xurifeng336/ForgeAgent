@@ -79,22 +79,33 @@
                     :key="filePath"
                     :url="`data:${fileResult.mimeType};base64,${fileResult.content}`"
                     ></ImageViewer>
-                <DocxViewer
+                <!-- <DocxViewer
                     v-if="fileResult?.type === 'document' && currentMode === 'view'"
                     :key="filePath"
                     :preview-url="(fileResult as any)?.previewUrl"
-                    ></DocxViewer>
+                    ></DocxViewer> -->
+                <DocxDesignViewer 
+                    v-if="fileResult?.type === 'document' && currentMode === 'view'"
+                    :key="filePath"
+                    :preview-url="(fileResult as any)?.previewUrl">
+
+                </DocxDesignViewer>    
                 <ExcelViewer
                     v-if="fileResult?.type === 'spreadsheet' && currentMode === 'view'"
                     :key="filePath"
                     :preview-url="(fileResult as any)?.previewUrl"
                     ></ExcelViewer>
 
-                <pdfViewer
+                <!-- <pdfViewer
                     v-if="fileResult?.type === 'pdf' && currentMode === 'view'"
                     :key="filePath"
                     :preview-url="(fileResult as any)?.previewUrl"
-                    ></pdfViewer>
+                    ></pdfViewer> -->
+                <PdfEmbedViewer
+                    v-if="fileResult?.type === 'pdf' && currentMode === 'view'"
+                    :key="filePath"
+                    :preview-url="(fileResult as any)?.previewUrl"
+                    ></PdfEmbedViewer>
 
                 <pptViewer
                     v-if="fileResult?.type === 'presentation' && currentMode === 'view'"
@@ -150,16 +161,17 @@ import MarkdownViewer from './markdown-viewer.vue';
 import HtmlViewer from './html-viewer.vue';
 import unknownViewer from './unknown-viewer.vue';
 import ImageViewer from './image-viewer.vue';
-import DocxViewer from './docx-viewer.vue';
+// import DocxViewer from './docx-viewer.vue';
 import ExcelViewer from './excel-viewer.vue';
 import pptViewer from './ppt-viewer.vue';
 import type { FileScope } from '../file-list.vue';
 import HtmlVideoViewer from './html-video-viewer.vue';
 import HtmlAudioViewer from './html-audio-viewer.vue';
-import pdfViewer from './pdf-viewer.vue';
 import loadingViewer from './loading-viewer.vue';
 import RegionSelector from './RegionSelector.vue';
 import { eventBus } from '../event/event-bus.ts';
+import PdfEmbedViewer from './pdf-embed-viewer.vue';
+import DocxDesignViewer from './docx-design-viewer.vue';
 
 
 const viewerContainer = ref<HTMLElement|null>(null)

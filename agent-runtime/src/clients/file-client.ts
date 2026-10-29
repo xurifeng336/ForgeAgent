@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import ShellClient from "./shell-client.js"
 import { RESOURCES_DIR } from "../utils/path-utils.js"
+import * as docx from 'docx'
 
 const notoSanData = await fs.readFile( path.join(RESOURCES_DIR,'fonts/NotoSansCJK-Regular-1.otf'))
 
@@ -317,24 +318,18 @@ export default class FileClient {
                 }
             },
             {
-                "name": "writeDocx",
-                "description": "将 Markdown 内容写入 DOCX Word 文档。path 必须是目标 DOCX 文件的完整路径。",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "path": {
-                            "type": "string",
-                            "description": "目标 DOCX 文件的完整路径，例如 C:\\Users\\User\\Desktop\\报告.docx"
-                        },
-                        "markdownContent": {
-                            "type": "string",
-                            "description": "要写入 Word 文档的 Markdown 内容"
+                name: "writeDocx",
+                description: "通过 JavaScript 和 docx 库创建并生成 DOCX 文档。运行环境已通过 import * as docx from 'docx' 导入模块，并将其作为 docx 参数注入执行环境，禁止重复 import 或 require docx。代码运行在异步函数内部，支持 await。只输出可执行的 JavaScript 源码，不要使用 Markdown 代码围栏。",
+                parameters: {
+                    type: "object",
+                    properties: {
+                        code: {
+                            type: "string",
+                            description: "创建并生成 DOCX 文档的 JavaScript 源码。"
                         }
                     },
-                    "required": [
-                        "path",
-                        "markdownContent"
-                    ],
+                    required: ["code"],
+                    additionalProperties: false
                 }
             },
             {
@@ -1217,79 +1212,161 @@ const pptx = new pptxgenjs()
         }
     }
 
-    async writeDocx(params: { path: string, markdownContent: string }): Promise<FileResult> {
+    // async writeDocx(params: { path: string, markdownContent: string }): Promise<FileResult> {
 
-        if(params.markdownContent.includes("<content_released>")){
+    //     if(params.markdownContent.includes("<content_released>")){
+    //         return {
+    //             success: false,
+    //             error: "检测到 <content_released> 占位符，禁止执行。",
+    //             suggestion:"如果当前任务是修改已有文件，请根据当前对话中的 path 调用 file_read 读取原文件内容，再基于原内容完成修改并重新调用当前工具。如果是新建文件，请重新生成完整的文件内容。不要再次提交占位符。"
+    //         }
+    //     }
+
+    //     const { path: filePath, markdownContent } = params
+    //     try {
+    //         if (path.extname(filePath).toLowerCase() !== '.docx') {
+    //             throw new Error('Target file must have a .docx extension')
+    //         }
+    //         const dependencyPaths = await ShellClient.getRuntimeDependencyEnvPaths()
+    //         const env = {
+    //                 ...process.env,
+    //                 PATH: [
+    //                     ...dependencyPaths,
+    //                     process.env.PATH ?? ''
+    //                 ].join(path.delimiter)
+    //         }
+    //         await new Promise<void>((resolve, reject) => {
+                
+    //             const child = spawn(
+    //                 'pandoc',
+    //                 [
+    //                     '-f',
+    //                     'markdown',
+    //                     '-o',
+    //                     filePath
+    //                 ],
+    //                 {   env,
+    //                     windowsHide: true
+    //                 }
+    //             )
+
+    //             let stderr = ''
+
+    //             child.stderr.setEncoding('utf8')
+    //             child.stderr.on('data', data => {
+    //                 stderr += data
+    //             })
+
+    //             child.on('error', reject)
+    //             child.on('close', code => {
+    //                 if (code === 0) {
+    //                     resolve()
+    //                 } else {
+    //                     reject(
+    //                         new Error(
+    //                             stderr || `Pandoc exited with code ${code}`
+    //                         )
+    //                     )
+    //                 }
+    //             })
+    //             child.stdin.end(markdownContent, 'utf8')
+    //         })
+
+    //         return {
+    //             success: true,
+    //             content: "文件写入成功："+filePath
+    //         }
+    //     } catch (error: any) {
+    //         return {
+    //             success: false,
+    //             error: error.message
+    //         }
+    //     }
+    // }
+
+    async writeDocx(params: { code:string }): Promise<FileResult> {
+        if (!params.code?.trim()) {
             return {
                 success: false,
-                error: "检测到 <content_released> 占位符，禁止执行。",
-                suggestion:"如果当前任务是修改已有文件，请根据当前对话中的 path 调用 file_read 读取原文件内容，再基于原内容完成修改并重新调用当前工具。如果是新建文件，请重新生成完整的文件内容。不要再次提交占位符。"
+                error: "缺失 code 参数。"
             }
         }
 
-        const { path: filePath, markdownContent } = params
+        if(params.code.includes("<content_released>")){
+            return {
+                success: false,
+                error: "检测到 <content_released> 占位符，禁止执行。",
+                suggestion:"请根据当前对话中的 codePath 或源码路径，调用 file_read 读取上一版完整源码。读取成功后，基于原代码完成用户要求的修改，再重新调用当前工具。不要再次提交占位符。"
+            }
+        }
+
+       
+
+        // 历史代码统一保存到当前 Workspace
+        const historyPath = path.join(
+            this.workspacePath,
+            '.agent',
+            'generated',
+            'codes',
+            'write_docx',
+        )
+        // 4. 保存本次代码的历史版本
+        const versionId = uuidv4()
+        const historyFilePath = path.join(
+            historyPath,
+            `${versionId}.js`,
+        )
+
+        const { code } = params
+        if (!code || typeof code !== 'string') {
+            return {
+                success: false,
+                error: 'docx code is required'
+            }
+        }
+
         try {
-            if (path.extname(filePath).toLowerCase() !== '.docx') {
-                throw new Error('Target file must have a .docx extension')
-            }
-            const dependencyPaths = await ShellClient.getRuntimeDependencyEnvPaths()
-            const env = {
-                    ...process.env,
-                    PATH: [
-                        ...dependencyPaths,
-                        process.env.PATH ?? ''
-                    ].join(path.delimiter)
-            }
-            await new Promise<void>((resolve, reject) => {
-                
-                const child = spawn(
-                    'pandoc',
-                    [
-                        '-f',
-                        'markdown',
-                        '-o',
-                        filePath
-                    ],
-                    {   env,
-                        windowsHide: true
-                    }
-                )
 
-                let stderr = ''
+            await fs.mkdir(historyPath, { recursive: true }),
+            await fs.writeFile(historyFilePath, params.code, 'utf8')
 
-                child.stderr.setEncoding('utf8')
-                child.stderr.on('data', data => {
-                    stderr += data
-                })
+            const execute = new Function(
+                'docx',
+                `
+                "use strict";
 
-                child.on('error', reject)
-                child.on('close', code => {
-                    if (code === 0) {
-                        resolve()
-                    } else {
-                        reject(
-                            new Error(
-                                stderr || `Pandoc exited with code ${code}`
-                            )
-                        )
-                    }
-                })
-                child.stdin.end(markdownContent, 'utf8')
-            })
+                return (async () => {
+                    ${code}
+                })();
+                `
+            )
+
+            await execute(docx)
 
             return {
                 success: true,
-                content: "文件写入成功："+filePath
+                content: JSON.stringify({
+                    result:"docx 文件写入成功",
+                    codePath: historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                })
             }
         } catch (error: any) {
             return {
                 success: false,
-                error: error.message
+                error: error?.stack || error?.message || String(error)
             }
         }
     }
 
     async writeExcel(params: { code:string }): Promise<FileResult> {
+
+        if (!params.code?.trim()) {
+            return {
+                success: false,
+                error: "缺失 code 参数。"
+            }
+        }
 
         if(params.code.includes("<content_released>")){
             return {
@@ -1358,6 +1435,13 @@ const pptx = new pptxgenjs()
 
     async writePptx(params: { code : string }): Promise<FileResult> {
 
+        if (!params.code?.trim()) {
+            return {
+                success: false,
+                error: "缺失 code 参数。"
+            }
+        }
+
         if(params.code.includes("<content_released>")){
             return {
                 success: false,
@@ -1424,6 +1508,13 @@ const pptx = new pptxgenjs()
     }
 
     async renderImage(params: { code: string }): Promise<FileResult> {
+
+        if (!params.code?.trim()) {
+            return {
+                success: false,
+                error: "缺失 code 参数。"
+            }
+        }
 
         if(params.code.includes("<content_released>")){
             return {
@@ -1497,6 +1588,13 @@ const pptx = new pptxgenjs()
         refferResource: string[]
         code: string
     }): Promise<FileResult> {
+
+        if (!params.code?.trim()) {
+            return {
+                success: false,
+                error: "缺失 code 参数。"
+            }
+        }
 
         if(params.code.includes("<content_released>")){
             return {

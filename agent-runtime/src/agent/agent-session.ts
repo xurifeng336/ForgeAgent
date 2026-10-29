@@ -142,7 +142,7 @@ export default class AgentSession {
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_writeDocx"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.markdownContent = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_writeExcel"){
                     const args = JSON.parse(tool.function.arguments);

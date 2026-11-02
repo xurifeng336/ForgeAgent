@@ -43,7 +43,7 @@
             </div>
         </div>
       </div> 
-      <div>
+      <div v-if="scope == 'workspace'">
         <div style="text-align: center;
                     font-size: 10px;
                     color: #888;
@@ -222,6 +222,9 @@ async function readDataTransferItem(
  * 拖拽释放。
  */
 async function handleDrop(event: DragEvent) {
+  if(props.scope != 'workspace'){
+    return
+  }
 
   const transfer = event.dataTransfer
 

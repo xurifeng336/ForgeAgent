@@ -58,3 +58,15 @@ skill 环境变量规则：
 网址预览：
 
 `<a data-preview="url" href="http://localhost:8973/preview/xxx/index.html">http://localhost:8973/preview/xxx/index.html</a>`
+
+
+---
+
+### 文档转PDF约定：
+
+|  输入类型  |  推荐路线  |
+|   :---    |   :---    |
+|  Markdown  |  Pandoc → HTML + CSS → Chrome CDP → PDF |
+|  Office    |  LibreOffice soffice → PDF              |
+
+模型可根据文档内容和实际排版效果，自主调整 HTML、CSS 和转换参数。

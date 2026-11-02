@@ -17,7 +17,12 @@
              </span>
         </span>
       </div>
-      <div style="padding: 8px 5px;overflow: auto;flex: 1;min-height: 0;" @contextmenu="onFolderContextMenu">
+      <div style="padding: 8px 5px;overflow: auto;flex: 1;min-height: 0;"
+            @contextmenu="onFolderContextMenu"
+            @dragenter.prevent="true"
+            @dragover.prevent="true"
+            @dragleave.prevent="true"
+            @drop.prevent="handleDrop">
         <div v-for="file in files"  class="file_item"  @click="clickFile(file)" @contextmenu.stop="onContextMenu($event, file)">
             <div style="display: flex;align-items: center;">
                 <n-icon v-if="file.type == 'directory'">
@@ -37,7 +42,21 @@
                 </span>
             </div>
         </div>
+      </div> 
+      <div>
+        <div style="text-align: center;
+                    font-size: 10px;
+                    color: #888;
+                    ">
+            <span style="margin-right: 8px;">「 可拖动文件/文件夹，实现上传 」</span>
+        </div>     
+        <n-progress type="line" 
+                            :percentage="uploadPercent" 
+                            :show-indicator="false" 
+                            :height="3" 
+                            v-if="uploadPercent > 0"/>                
       </div>
+        
     </div>
 
     <n-modal
@@ -67,15 +86,236 @@ import { h } from 'vue';
 import SvgIcon from './svg-icon.vue'
 import { useMessage,useModal,NButton  } from 'naive-ui'
 import { eventBus } from '@/pages/agent/event/event-bus';
+import { agentHttpBaseUrl } from '@/utils/pro-config.ts';
 const message = useMessage()
 const modal = useModal()
 
+const uploadPercent = ref(0)
 
-function referenceFile(file:File) {
+type DirectoryDataTransferItem = DataTransferItem
+/**
+ * Chromium 的目录拖拽 API 类型。
+ */
+interface FileSystemEntry {
+  readonly name: string
+  readonly fullPath: string
+  readonly isFile: boolean
+  readonly isDirectory: boolean
+
+  file?: (
+    success: (file: File) => void,
+    error?: (error: DOMException) => void
+  ) => void
+
+  createReader?: () => {
+    readEntries: (
+      success: (entries: FileSystemEntry[]) => void,
+      error?: (error: DOMException) => void
+    ) => void
+  }
+}
+
+interface UploadFileItem {
+  /** 原始文件对象 */
+  file: File
+
+  /** 相对于导入根目录的路径，统一使用 / */
+  relativePath: string
+}
+
+
+/**
+ * 统一路径分隔符。
+ */
+function normalizePath(path: string) {
+  return path
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+}
+
+function readDirectoryBatch(
+  reader: NonNullable<FileSystemEntry['createReader']> extends
+    () => infer R ? R : never
+): Promise<FileSystemEntry[]> {
+  return new Promise((resolve, reject) => {
+    reader.readEntries(resolve, reject)
+  })
+}
+
+/**
+ * 递归读取文件或目录。
+ */
+async function readEntry(
+  entry: FileSystemEntry
+): Promise<UploadFileItem[]> {
+  if (entry.isFile) {
+    const file = await readEntryFile(entry)
+
+    return [{
+      file,
+      relativePath: normalizePath(entry.fullPath)
+    }]
+  }
+
+  if (entry.isDirectory) {
+    if (!entry.createReader) return []
+
+    const reader = entry.createReader()
+    const children: FileSystemEntry[] = []
+
+    // readEntries 可能分批返回，必须读取到空数组。
+    while (true) {
+      const batch = await readDirectoryBatch(reader)
+
+      if (batch.length === 0) break
+
+      children.push(...batch)
+    }
+
+    const results = await Promise.all(
+      children.map(child => readEntry(child))
+    )
+
+    return results.flat()
+  }
+
+  return []
+}
+
+function readEntryFile(entry: FileSystemEntry): Promise<File> {
+  return new Promise((resolve, reject) => {
+    if (!entry.file) {
+      reject(new Error(`无法读取文件：${entry.name}`))
+      return
+    }
+
+    entry.file(resolve, reject)
+  })
+}
+
+/**
+ * 读取拖拽项。
+ * 优先使用 Entry API，以支持目录递归。
+ */
+async function readDataTransferItem(
+  item: DataTransferItem
+): Promise<UploadFileItem[]> {
+  const directoryItem = item as DirectoryDataTransferItem
+  const entry = directoryItem.webkitGetAsEntry?.()
+
+  if (entry) {
+    return readEntry(entry)
+  }
+
+  // 不支持 Entry API 时，至少支持普通文件。
+  const file = item.getAsFile()
+
+  if (!file) return []
+
+  return [{
+    file,
+    relativePath: file.name
+  }]
+}
+
+/**
+ * 拖拽释放。
+ */
+async function handleDrop(event: DragEvent) {
+
+  const transfer = event.dataTransfer
+
+  
+  if (!transfer) return
+
+  try {
+    const items = Array.from(transfer.items)
+    const results = await Promise.all(
+      items.map(item => readDataTransferItem(item))
+    )
+
+    const uoloadFiles = results.flat()
+
+    const spaceInfo = await props.spaceClient?.fetch(({
+        method: 'getSpaceInfo',
+        params: {}
+    }))
+
+   
+
+    if (spaceInfo) {
+         console.log('spaceInfo123:', spaceInfo)
+        const spaceId = spaceInfo?.spaceId
+        handleUploadFiles(spaceId, uoloadFiles)
+        return
+    }
+
+    console.log('拖入文件：', results.flat())
+  } catch (error) {
+    console.error('读取拖入文件失败：', error)
+  }
+}
+
+async function handleUploadFiles(spaceId: string, files: UploadFileItem[]) {
+    console.log(files)
+    const formData = new FormData()
+
+    formData.append(
+        'paths',
+        JSON.stringify(files.map(item => item.relativePath))
+    )
+    formData.append(
+        'spaceId',spaceId
+    )
+    formData.append(
+        'rPath',currentIndocator.value.path
+    )
+
+    for (const item of files) {
+        formData.append('files', item.file, item.file.name)
+    }
+
+    const timer = setInterval(()=>{
+        if(uploadPercent.value >= 90){
+            uploadPercent.value += 0
+        }else{
+            uploadPercent.value += 10
+        }
+        console.log("uploadPercent:",uploadPercent.value,Date.now())
+    },10);
+
+    setTimeout(async()=>{
+        try{
+            const streamRes = await fetch(agentHttpBaseUrl + '/uploadFolder', {
+                method: 'POST',
+                body: formData,
+            })
+            const res = await streamRes.json()
+            if(!res.success){
+                message.error('上传失败：' + res.error)
+            }
+            console.log(res)
+        }catch(e){
+            console.log(e)
+            message.error('上传失败：' + e)
+        }
+           
+        uploadPercent.value = 100
+        setTimeout(async()=>{
+            uploadPercent.value = 0
+            clearInterval(timer)
+            listFiles()
+        },500)
+    },500)
+
+}
+
+
+function referenceFile(file:FileItem) {
     eventBus.emit('chat:reference-file', file)
 }
 
-function onContextMenu(e: MouseEvent, file: File) {
+function onContextMenu(e: MouseEvent, file: FileItem) {
     e.preventDefault()
     ContextMenu.showContextMenu({
         x: e.x,
@@ -120,6 +360,15 @@ function onContextMenu(e: MouseEvent, file: File) {
                     createFileType.value = "file"
                 },
                 divided: true
+            },
+            {
+                label: '在文件管理器显示',
+                icon: h(SvgIcon, {
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24"><path d="M12 10.9c-.61 0-1.1.49-1.1 1.1s.49 1.1 1.1 1.1c.61 0 1.1-.49 1.1-1.1s-.49-1.1-1.1-1.1zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z" fill="currentColor"></path></svg>`
+                }) ,
+                onClick: () => {
+                    explore(file)
+                }
             },
             {
                 label: '重命名',
@@ -211,7 +460,7 @@ const emit = defineEmits<
 
 
 
-type File = {
+type FileItem = {
     name:string,
     type:"file"|"directory",
     path:string
@@ -240,9 +489,18 @@ const props = withDefaults(defineProps<{
 const indicators = ref<Indicator[]>([props.root])
 
 const currentIndocator = ref<Indicator>(indicators.value[0])
-const files = ref<File[]>([])
+const files = ref<FileItem[]>([])
 
-const clickFile = async(file:File) =>{
+function explore(file:FileItem){
+    props.spaceClient.fetch({
+        method:"file_explore",
+        params:{
+            rPath:file.path
+        }
+    })
+}
+
+const clickFile = async(file:FileItem) =>{
     if(file.type == 'directory'){
         indicators.value.push({
             name:file.name,
@@ -266,7 +524,7 @@ const showCreateDialog = computed(()=>{
     return createFileType.value != ''
 })
 
-const targetFile = ref<File|null>(null)
+const targetFile = ref<FileItem|null>(null)
 
 async function deleteFile(){
     const res = await props.spaceClient.fetch({
@@ -331,7 +589,7 @@ const listFiles = async() =>{
         scope:props.scope
        }
    })   
-   files.value = (res.result as File[]).map(file=>{return {...file,path:currentIndocator.value.path+"/"+file.name}})
+   files.value = (res.result as FileItem[]).map(file=>{return {...file,path:currentIndocator.value.path+"/"+file.name}})
 }
 
 let listFilesTimer:any = null;

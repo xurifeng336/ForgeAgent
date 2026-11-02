@@ -1,36 +1,42 @@
 <template>
     <div style="display: flex;flex-direction: column;justify-content: space-between;height: 100%;"
          class="agent_container">
-        <div style="flex: 1;padding: 0rem 0.8rem;overflow: auto;margin-top: 0.1rem;padding-top: 0.5rem;"
+        <div style="flex: 1;padding: 0rem 0.8rem;overflow: auto;margin-top: 0.1rem;padding-top: 0.5rem;padding-bottom: 30px;"
              ref="logContainerViewRef"
              @scroll="handleLogsScroll">
-             <div v-for="log in computedLogs" style="margin-bottom: 2rem;" class="log-item">
-                <div style="display: flex;
-                            justify-content: flex-start;
-                            height: 32px;
-                            align-items: center;
-                            margin-bottom: 4px;"  v-if="!log.complete" >
-                    <a-spin size="small"/>
-                    <ThinkingIndicator :visible="isThinkingStarted" style="margin-left: 25px;"></ThinkingIndicator>
+             <div v-for="log in computedLogs" style="margin-bottom: 0;" class="log-item">
+                <div style="height: 23px;margin-bottom: -8px;margin-top: 8px;" 
+                     v-if="log.from == 'server'"
+                >
+                    <div style="display: flex;
+                                justify-content: flex-start;
+                                height: 23px;
+                                align-items: center;
+                                "  
+                          v-if="!log.complete" >
+                        <a-spin size="small"/>
+                        <ThinkingIndicator :visible="isThinkingStarted" style="margin-left: 15px;"></ThinkingIndicator>
+                    </div>
                 </div>
                 
                 <VueMarkdown :source="log.content" v-if="log.from == 'server'" :options="mdOptions" :plugins="mdPlugins" />
-                <div v-if="log.from == 'client'" style="display: flex;justify-content: flex-end;">
+                <div v-if="log.from == 'client'" style="display: flex;justify-content: flex-end;margin-top: 35px;">
                    <div style="max-width: 60%;
                                word-break: break-word;
                                background: var(--user-msg-bg);
-                               border-radius: 1.5rem;
+                               border-radius: 1rem;
                                border-top-right-radius: 0.2rem;
                                padding:0.7rem 1.2rem;">
-                       
-                        <n-ellipsis expand-trigger="click" line-clamp="8" :tooltip="false">
-                            <span v-for="attachment in log?.attachments" style="margin-right: 5px;font-size: small">
+                        <div :class="{ ellipsis: log.ellipsis }"
+                             style="cursor: pointer;" 
+                             @click="toggleEllipsis(log.uuid)">
+                             <span v-for="attachment in log?.attachments" style="margin-right: 5px;font-size: small">
                                 @{{ attachment.name }}
                             </span>
                             <span style="white-space: pre-line;">
                                 {{ log.content }}
                             </span>
-                        </n-ellipsis>
+                        </div>
                         
                     </div> 
                 </div>
@@ -97,7 +103,7 @@ const paddingDivRef = ref(null)
 
 let showSourceMd = ref(false)
 let sourceMdTitle = ref("")
-let msgCtnInitHeightRef = 0;
+// let msgCtnInitHeightRef = 0;
 let msgCtnPreScrollHeightRef = 0
 let sourceMdContent = ref("")
 
@@ -129,6 +135,19 @@ const mdOptions = {
 const mdPlugins = [
   markdownItKatex
 ]
+
+function toggleEllipsis(uuid: string) {
+  const selection = window.getSelection()
+  // 用户选中了文字，就不切换
+  if (selection && !selection.isCollapsed) {
+    return
+  }
+  const log = logs.value.find(item => item.uuid === uuid)
+  const computedLog = computedLogs.value.find(item => item.uuid === uuid)
+  if (log && computedLog) {
+    log.ellipsis = !computedLog.ellipsis
+  }
+}
 
 
 
@@ -187,10 +206,10 @@ onMounted(async()=>{
             },400)
             props.newSession.message.content = "";
         }
-        msgCtnInitHeightRef = ((logContainerViewRef.value as any)?.offsetHeight as number);
+        // msgCtnInitHeightRef = ((logContainerViewRef.value as any)?.offsetHeight as number);
         await loadPreLogs();
         (logContainerViewRef.value as any)?.scrollTo({
-                top: (logContainerViewRef.value as any)?.scrollHeight
+            top: (logContainerViewRef.value as any)?.scrollHeight
         })
    });
    
@@ -212,7 +231,8 @@ function sendSocket(userEnter:string,useTk:boolean,model:string,referedFiles:{ p
         const paddingDiv = paddingDivRef?.value as unknown as HTMLElement;
         const itemAll = msgContainer.querySelectorAll(".log-item");
         const lastItem = itemAll[itemAll.length - 1] as HTMLElement;
-        paddingDiv.style.height = (msgCtnInitHeightRef-lastItem.offsetHeight-parseFloat(lastItem.style.marginBottom)-40)+'px';
+        // paddingDiv.style.height = (msgCtnInitHeightRef-lastItem.offsetHeight-parseFloat(lastItem.style.marginBottom)-55)+'px';
+        paddingDiv.style.height = (((logContainerViewRef.value as any)?.offsetHeight as number)-lastItem.offsetHeight-parseFloat(lastItem.style.marginBottom)-45)+'px';
         lastItem?.scrollIntoView({
               behavior: 'smooth',
               block: 'start' // 这会确保元素被滚动到容器的顶部
@@ -248,6 +268,8 @@ watch(darkTheme,(value)=>{
 })
 
 </script>
+
+
 
 <style>
     .changeThemeCtn .ant-switch-checked{
@@ -380,6 +402,11 @@ watch(darkTheme,(value)=>{
             background: #718096;
         }
     }
-    
-   
+
+    .ellipsis{
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 8;
+        overflow: hidden;
+    }
 </style>

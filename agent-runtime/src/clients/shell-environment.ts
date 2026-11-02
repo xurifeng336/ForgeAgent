@@ -19,7 +19,8 @@ export type ShellEnvironment = {
     /**
      * 给模型看的 Shell 名称
      */
-    shellName: string
+    shellName: string,
+    shellArgs: string[]
 }
 
 /**
@@ -106,15 +107,16 @@ function findExecutable(name: string): string | null {
 function getWindowsShell(): {
     shell: string
     shellName: string
+    shellArgs: string[]
 } {
-
     // 1. PowerShell 7
     const pwsh = findExecutable("pwsh")
 
     if (pwsh) {
         return {
             shell: pwsh,
-            shellName: "PowerShell"
+            shellName: "PowerShell",
+            shellArgs: ["-ExecutionPolicy", "Bypass"]
         }
     }
 
@@ -124,14 +126,16 @@ function getWindowsShell(): {
     if (powershell) {
         return {
             shell: powershell,
-            shellName: "PowerShell"
+            shellName: "PowerShell",
+            shellArgs: ["-ExecutionPolicy", "Bypass"]
         }
     }
 
     // 3. CMD
     return {
         shell: process.env.ComSpec ?? "cmd.exe",
-        shellName: "CMD"
+        shellName: "CMD",
+        shellArgs: []
     }
 }
 
@@ -149,6 +153,7 @@ function getWindowsShell(): {
 function getLinuxShell(): {
     shell: string
     shellName: string
+    shellArgs: string[]
 } {
 
     const userShell = process.env.SHELL
@@ -157,7 +162,8 @@ function getLinuxShell(): {
 
         return {
             shell: userShell,
-            shellName: path.basename(userShell)
+            shellName: path.basename(userShell),
+            shellArgs:[]
         }
     }
 
@@ -166,7 +172,8 @@ function getLinuxShell(): {
     if (bash) {
         return {
             shell: bash,
-            shellName: "bash"
+            shellName: "bash",
+             shellArgs:[]
         }
     }
 
@@ -175,7 +182,8 @@ function getLinuxShell(): {
     if (sh) {
         return {
             shell: sh,
-            shellName: "sh"
+            shellName: "sh",
+            shellArgs:[]
         }
     }
 
@@ -200,6 +208,7 @@ function getLinuxShell(): {
 function getMacShell(): {
     shell: string
     shellName: string
+    shellArgs:string[]
 } {
 
     const userShell = process.env.SHELL
@@ -208,7 +217,8 @@ function getMacShell(): {
 
         return {
             shell: userShell,
-            shellName: path.basename(userShell)
+            shellName: path.basename(userShell),
+            shellArgs:[]
         }
     }
 
@@ -217,7 +227,8 @@ function getMacShell(): {
     if (zsh) {
         return {
             shell: zsh,
-            shellName: "zsh"
+            shellName: "zsh",
+            shellArgs:[]
         }
     }
 
@@ -226,7 +237,8 @@ function getMacShell(): {
     if (bash) {
         return {
             shell: bash,
-            shellName: "bash"
+            shellName: "bash",
+            shellArgs:[]
         }
     }
 
@@ -235,7 +247,8 @@ function getMacShell(): {
     if (sh) {
         return {
             shell: sh,
-            shellName: "sh"
+            shellName: "sh",
+            shellArgs:[]
         }
     }
 

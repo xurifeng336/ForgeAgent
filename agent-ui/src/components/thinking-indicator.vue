@@ -37,9 +37,9 @@ defineProps<{
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 4px 8px;
+  padding: 2px 8px;
   color: #7c8da5;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 20px;
   border-radius: 8px;
   background: rgba(145, 166, 195, 0.07);

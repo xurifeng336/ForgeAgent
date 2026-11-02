@@ -140,6 +140,15 @@
          <DirectoryPicker @select="useWorkspace" initial-path="@default"/>
       </div>
     </n-modal>
+
+    <n-modal
+        :show="showInstalling"
+        style="box-shadow: none !important;"
+    >
+        <n-progress type="circle" :percentage="installPercent">
+            <span style="text-align: center">安装依赖中...</span>
+        </n-progress>
+    </n-modal>
 </template>
 
 <script setup lang="ts">
@@ -149,6 +158,9 @@ import AgentIndex from './agent-index.vue';
 import {agentHttpBaseUrl} from "@/utils/pro-config";
 import { useMessage} from 'naive-ui'
 import SettingsIndex from './settings/settings-index.vue';
+
+const showInstalling = ref(false)
+const installPercent = ref(0)
 
 const hasUpgrade = ref(false)
 
@@ -216,6 +228,9 @@ function useWorkspace(path:string){
     }
 }
 
+
+
+
  
 const showHisWorkspaceModal = ref(false)
 const showFoderPickerModal = ref(false)
@@ -223,21 +238,9 @@ const showFoderPickerModal = ref(false)
 const dependencyInstalled = ref(false)
 let installMessage = "「 依赖安装中，请稍候 ~~~ 」"
 
-async function installDependency(){
+async function installLevel1Dependency(){
     const dependencyItems = [
         {
-            name:"ffmpeg",
-            version:"9.0.2",
-            url:"https://oss.sjclass.com/20261013/d2ef1d2e-05d2-4860-bdb2-2f83f6a63573.zip",
-        },{
-            name:"pandoc",
-            version:"3.12",
-            url:"https://oss.sjclass.com/20261013/e6775507-a831-4fde-b1e3-1908f12b0749.zip",
-        },{
-            name:"magick",
-            version:"7.1.2-33",
-            url:"https://oss.sjclass.com/20261013/fdcd1c73-6ff6-4ba1-a7df-fa01acede975.zip",
-        },{
         
             name:"python",
             version:"3.14.7",
@@ -266,6 +269,7 @@ async function installDependency(){
     if(res && res.success){
         if(res.success){
             dependencyInstalled.value = true
+            showInstalling.value = false
         }else{
             installMessage  = JSON.stringify(res.error || {})
         }
@@ -273,10 +277,21 @@ async function installDependency(){
 }
 
 onMounted(async()=>{
-   await installDependency()
+    const timer = setInterval(()=>{
+       if(dependencyInstalled.value){
+         clearInterval(timer)  
+         return;
+       }
+       showInstalling.value = true
+       if(installPercent.value >= 80){
+         installPercent.value = 80;
+       }else{
+         installPercent.value = installPercent.value + 5;
+         console.log("installPercent:",installPercent.value)
+       }
+    },2000)
+   await installLevel1Dependency()
 })
-
-
 
 
 </script>

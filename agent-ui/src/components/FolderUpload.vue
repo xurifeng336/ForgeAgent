@@ -98,9 +98,6 @@ interface FileSystemEntry {
   }
 }
 
-// interface DirectoryDataTransferItem extends DataTransferItem {
-//   webkitGetAsEntry?: () => FileSystemEntry | null
-// }
 
 type DirectoryDataTransferItem = DataTransferItem
 

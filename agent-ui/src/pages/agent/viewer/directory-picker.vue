@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import {agentHttpBaseUrl} from "@/utils/pro-config";
+import { agentHttpBaseUrl } from "@/utils/pro-config";
 
 interface DirectoryItem {
     name: string
@@ -49,6 +49,21 @@ const loading = ref(false)
  */
 const error = ref('')
 
+/**
+ * 创建文件夹状态
+ */
+const creating = ref(false)
+
+/**
+ * 创建文件夹弹窗
+ */
+const showCreateDialog = ref(false)
+
+/**
+ * 文件夹名称
+ */
+const directoryName = ref('')
+
 
 /**
  * Breadcrumb
@@ -90,8 +105,6 @@ const pathParts = computed(() => {
 /**
  * 请求后台读取目录
  *
- * 这里替换成你自己的 WebSocket 调用。
- *
  * 后台需要返回：
  *
  * {
@@ -104,16 +117,39 @@ const pathParts = computed(() => {
  *
  * path = os.homedir()
  */
-async function listDirectory( path: string): Promise<ListDirectoryResult> {
-    const response = await fetch(agentHttpBaseUrl+'/listDirectory', {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json'
-                                    },
-                                    body: JSON.stringify({
-                                        path
-                                    })
-                            })
+async function listDirectory(path: string): Promise<ListDirectoryResult> {
+    const response = await fetch(agentHttpBaseUrl + '/listDirectory', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            path
+        })
+    })
+
+    return await response.json()
+}
+
+
+/**
+ * 创建文件夹
+ */
+async function createDirectory(name: string): Promise<ListDirectoryResult> {
+     const nextPath = joinPath(
+        currentPath.value,
+        name
+    )
+    const response = await fetch(agentHttpBaseUrl + '/createDirectory', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            path: nextPath,
+        })
+    })
+
     return await response.json()
 }
 
@@ -244,6 +280,67 @@ function joinPath(
 
 
 /**
+ * 打开创建文件夹弹窗
+ */
+function openCreateDialog() {
+
+    directoryName.value = ''
+    error.value = ''
+    showCreateDialog.value = true
+
+}
+
+
+/**
+ * 关闭创建文件夹弹窗
+ */
+function closeCreateDialog() {
+
+    if (creating.value) {
+        return
+    }
+
+    showCreateDialog.value = false
+
+}
+
+
+/**
+ * 创建文件夹
+ */
+async function handleCreateDirectory() {
+
+    const name = directoryName.value.trim()
+
+    if (!name || creating.value || loading.value) {
+        return
+    }
+
+    creating.value = true
+    error.value = ''
+
+    try {
+
+        const result = await createDirectory(name)
+
+        if (!result.success) {
+            error.value = result.error || 'Failed to create directory'
+            return
+        }
+
+        showCreateDialog.value = false
+        directoryName.value = ''
+
+        // 刷新当前目录
+        await loadDirectory(currentPath.value)
+
+    }finally {
+        creating.value = false
+    }
+}
+
+
+/**
  * 选择当前目录
  */
 function selectCurrent() {
@@ -334,7 +431,7 @@ onMounted(() => {
             <!-- Error -->
 
             <div
-                v-else-if="error"
+                v-else-if="error && !showCreateDialog"
                 class="error"
             >
                 {{ error }}
@@ -403,6 +500,17 @@ onMounted(() => {
             </div>
 
 
+            <!-- 创建文件夹 -->
+
+            <button
+                class="create-button"
+                :disabled="loading || creating"
+                @click="openCreateDialog"
+            >
+                新建目录
+            </button>
+
+
             <button
                 class="select-button"
                 :disabled="loading"
@@ -410,6 +518,85 @@ onMounted(() => {
             >
                 使用
             </button>
+
+        </div>
+
+
+        <!-- 创建文件夹弹窗 -->
+
+        <div
+            v-if="showCreateDialog"
+            class="dialog-mask"
+            @click.self="closeCreateDialog"
+            @keydown.esc="closeCreateDialog"
+            @keydown.enter.prevent="handleCreateDirectory"
+        >
+
+            <div class="create-dialog">
+
+                <!-- Header -->
+
+                <div class="dialog-header">
+
+                    <span>
+                        新建目录
+                    </span>
+
+                    <span
+                        class="dialog-close"
+                        @click="closeCreateDialog"
+                    >
+                        ×
+                    </span>
+
+                </div>
+
+
+                <!-- Body -->
+
+                <div class="dialog-body">
+
+                    <input
+                        v-model="directoryName"
+                        class="directory-input"
+                        placeholder="请输入目录名称"
+                        autofocus
+                        :disabled="creating"
+                    />
+
+                    <div
+                        v-if="error"
+                        class="dialog-error"
+                    >
+                        {{ error }}
+                    </div>
+
+                </div>
+
+
+                <!-- Footer -->
+
+                <div class="dialog-footer">
+
+                    <button
+                        class="dialog-cancel"
+                        :disabled="creating"
+                        @click="closeCreateDialog"
+                    >
+                        取消
+                    </button>
+
+                    <button
+                        class="dialog-confirm"
+                        :disabled="creating || !directoryName.trim()"
+                        @click="handleCreateDirectory"
+                    >
+                        {{ creating ? '创建中...' : '创建' }}
+                    </button>
+
+                </div>
+
+            </div>
 
         </div>
 
@@ -434,6 +621,8 @@ onMounted(() => {
     border-radius: 8px;
 
     overflow: hidden;
+
+    position: relative;
 }
 
 
@@ -598,6 +787,34 @@ onMounted(() => {
 }
 
 
+/* 创建文件夹按钮 */
+
+.create-button {
+    flex-shrink: 0;
+
+    padding: 5px 14px;
+
+    border: 1px solid #454545;
+    border-radius: 5px;
+
+    background: #303030;
+    color: #ccc;
+
+    cursor: pointer;
+}
+
+
+.create-button:hover:not(:disabled) {
+    background: #3a3a3a;
+}
+
+
+.create-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+
 .select-button {
     flex-shrink: 0;
 
@@ -622,6 +839,180 @@ onMounted(() => {
 .select-button:disabled {
     opacity: 0.5;
 
+    cursor: default;
+}
+
+
+/* Dialog */
+
+.dialog-mask {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 16px;
+
+    background: rgba(0, 0, 0, 0.55);
+
+    z-index: 1000;
+}
+
+
+.create-dialog {
+    width: 300px;
+    max-width: 100%;
+
+    background: #2b2b2b;
+
+    border: 1px solid #414141;
+    border-radius: 8px;
+
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+
+    overflow: hidden;
+}
+
+
+.dialog-header {
+    height: 46px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 20px;
+
+    font-size: 14px;
+    color: #ddd;
+
+    border-bottom: 1px solid #3a3a3a;
+}
+
+
+.dialog-close {
+    font-size: 22px;
+    color: #888;
+
+    cursor: pointer;
+}
+
+
+.dialog-close:hover {
+    color: #eee;
+}
+
+
+.dialog-body {
+    padding: 20px 16px;
+}
+
+
+.dialog-label {
+    font-size: 12px;
+    color: #aaa;
+
+    margin-bottom: 9px;
+}
+
+
+.directory-input {
+    width: 100%;
+    height: 34px;
+
+    box-sizing: border-box;
+
+    padding: 0 10px;
+
+    outline: none;
+
+    border: 1px solid #454545;
+    border-radius: 5px;
+
+    background: #202020;
+    color: #ddd;
+
+    font-size: 13px;
+}
+
+
+.directory-input:focus {
+    border-color: #8b5cd2;
+}
+
+
+.directory-input::placeholder {
+    color: #666;
+}
+
+
+.dialog-error {
+    margin-top: 10px;
+
+    font-size: 12px;
+    color: #d88;
+}
+
+
+.dialog-footer {
+    height: 52px;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding: 0 16px;
+
+    border-top: 1px solid #3a3a3a;
+
+    margin-bottom: -3px;
+}
+
+
+.dialog-cancel,
+.dialog-confirm {
+    padding: 6px 18px;
+
+    border-radius: 5px;
+
+    font-size: 12px;
+    cursor: pointer;
+}
+
+
+.dialog-cancel {
+    border: 1px solid #454545;
+
+    background: #303030;
+    color: #ccc;
+}
+
+
+.dialog-cancel:hover {
+    background: #3a3a3a;
+}
+
+
+.dialog-confirm {
+    border: 0;
+
+    background: #8b5cd2;
+    color: #fff;
+}
+
+
+.dialog-confirm:hover:not(:disabled) {
+    opacity: 0.85;
+}
+
+
+.dialog-confirm:disabled,
+.dialog-cancel:disabled {
+    opacity: 0.5;
     cursor: default;
 }
 

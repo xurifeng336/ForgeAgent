@@ -98,6 +98,7 @@ import ChatEmpty from './chat-empty.vue';
 import { eventBus } from './event/event-bus.ts';
 import { setSpaceClient } from '@/utils/space-client.ts';
 import { useMessage } from 'naive-ui'
+import { agentHttpBaseUrl } from '@/utils/pro-config.ts';
 
 const message = useMessage()
 
@@ -298,7 +299,43 @@ function handleupgradeRes(res:any){
     }
 }
 
-onMounted(()=>{
+async function installLevel2Dependency(){
+    const dependencyItems = [
+        {
+            name:"ffmpeg",
+            version:"9.0.2",
+            url:"https://oss.sjclass.com/20261013/d2ef1d2e-05d2-4860-bdb2-2f83f6a63573.zip",
+        },{
+            name:"pandoc",
+            version:"3.12",
+            url:"https://oss.sjclass.com/20261013/e6775507-a831-4fde-b1e3-1908f12b0749.zip",
+        },{
+            name:"magick",
+            version:"7.1.2-33",
+            url:"https://oss.sjclass.com/20261013/fdcd1c73-6ff6-4ba1-a7df-fa01acede975.zip",
+        },{
+            name:"LibreOffice",
+            version:"26.2.4.2",
+            url:"https://oss.sjclass.com/20261031/2e97ecef-24e2-4706-ad9e-8194556cc7b5.zip",
+        },
+    ]
+
+    const denpendencyCheckRes =  await fetch(`${agentHttpBaseUrl}/installDependency`,
+                                                        {
+                                                            method:"POST",
+                                                            headers:{'Content-Type': 'application/json'},              
+                                                            body:JSON.stringify(dependencyItems)
+                                                        }
+    )
+    const res = await denpendencyCheckRes.json()
+    if(res && res.success){
+        if(res.success){
+            //TODO
+        }
+    }
+}
+
+onMounted(async()=>{
     console.log("workspacePath--->:",props.workspacePath)
     spaceClient.connect("workspace",{
         workspacePath:props.workspacePath,
@@ -323,6 +360,8 @@ onMounted(()=>{
     eventBus.on('chat:paste-image-request', handleChatPastRequest)
 
     window.addEventListener('click', handlePreviewClick)
+
+    await installLevel2Dependency()
 })
 
 onBeforeUnmount(()=>{

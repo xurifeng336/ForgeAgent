@@ -5,10 +5,8 @@ import { promisify } from 'util'
 import type ModelProcessorClient from "./model-processor-client.js"
 import ExcelJS from 'exceljs'
 import { OfficeParser, type OfficeContentNode } from 'officeparser'
-import { spawn } from 'node:child_process'
 import pptxgenjs from 'pptxgenjs'
 import satori from 'satori'
-import { Resvg } from '@resvg/resvg-js'
 import { v4 as uuidv4 } from 'uuid'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,6 +14,28 @@ import { fileURLToPath } from 'node:url'
 import ShellClient from "./shell-client.js"
 import { RESOURCES_DIR } from "../utils/path-utils.js"
 import * as docx from 'docx'
+import { Resvg, initWasm } from '@resvg/resvg-wasm'
+import { readFile } from 'node:fs/promises'
+
+const require = createRequire(import.meta.url)
+
+let resvgInitPromise: Promise<void> | undefined
+
+function initializeResvg() {
+  if (!resvgInitPromise) {
+    resvgInitPromise = (async () => {
+      const wasmPath = require.resolve('@resvg/resvg-wasm/index_bg.wasm')
+      const wasmBuffer = await readFile(wasmPath)
+
+      await initWasm(wasmBuffer)
+    })().catch(error => {
+      resvgInitPromise = undefined
+      throw error
+    })
+  }
+
+  return resvgInitPromise
+}
 
 const notoSanData = await fs.readFile( path.join(RESOURCES_DIR,'fonts/NotoSansCJK-Regular-1.otf'))
 
@@ -319,7 +339,13 @@ export default class FileClient {
             },
             {
                 name: "writeDocx",
-                description: "通过 JavaScript 和 docx 库创建并生成 DOCX 文档。运行环境已通过 import * as docx from 'docx' 导入模块，并将其作为 docx 参数注入执行环境，禁止重复 import 或 require docx。代码运行在异步函数内部，支持 await。只输出可执行的 JavaScript 源码，不要使用 Markdown 代码围栏。",
+                description: `通过 JavaScript 和 docx 库创建并生成 DOCX 文档。
+运行环境已注入模块：
+ - 通过 import * as docx from 'docx' 注入了 docx。
+ - fs（node:fs/promises 文件系统模块）。
+ - path（node:path 路径处理模块）。
+禁止重复 import 或 require docx/fs/path。
+代码运行在异步函数内部，支持 await。只输出可执行的 JavaScript 源码，不要使用 Markdown 代码围栏。`,
                 parameters: {
                     type: "object",
                     properties: {
@@ -473,7 +499,7 @@ const pptx = new pptxgenjs()
                         'code'
                     ]
                 }
-            }
+            },
         ]
     }
 
@@ -500,6 +526,22 @@ const pptx = new pptxgenjs()
         return {
             success: false,
             error: "不支持的操作："+name
+        }
+    }
+
+    revealInFileManager(filePath: string):FileResult {
+        const platform = process.platform
+
+        if (platform === 'win32') {
+            execFile('explorer.exe', [`/select,${filePath}`])
+        } else if (platform === 'darwin') {
+            execFile('open', ['-R', filePath])
+        } else {
+            execFile('xdg-open', [path.dirname(filePath)])
+        }
+        return {
+            success:true,
+            content:"打开成功"
         }
     }
 
@@ -1212,78 +1254,6 @@ const pptx = new pptxgenjs()
         }
     }
 
-    // async writeDocx(params: { path: string, markdownContent: string }): Promise<FileResult> {
-
-    //     if(params.markdownContent.includes("<content_released>")){
-    //         return {
-    //             success: false,
-    //             error: "检测到 <content_released> 占位符，禁止执行。",
-    //             suggestion:"如果当前任务是修改已有文件，请根据当前对话中的 path 调用 file_read 读取原文件内容，再基于原内容完成修改并重新调用当前工具。如果是新建文件，请重新生成完整的文件内容。不要再次提交占位符。"
-    //         }
-    //     }
-
-    //     const { path: filePath, markdownContent } = params
-    //     try {
-    //         if (path.extname(filePath).toLowerCase() !== '.docx') {
-    //             throw new Error('Target file must have a .docx extension')
-    //         }
-    //         const dependencyPaths = await ShellClient.getRuntimeDependencyEnvPaths()
-    //         const env = {
-    //                 ...process.env,
-    //                 PATH: [
-    //                     ...dependencyPaths,
-    //                     process.env.PATH ?? ''
-    //                 ].join(path.delimiter)
-    //         }
-    //         await new Promise<void>((resolve, reject) => {
-                
-    //             const child = spawn(
-    //                 'pandoc',
-    //                 [
-    //                     '-f',
-    //                     'markdown',
-    //                     '-o',
-    //                     filePath
-    //                 ],
-    //                 {   env,
-    //                     windowsHide: true
-    //                 }
-    //             )
-
-    //             let stderr = ''
-
-    //             child.stderr.setEncoding('utf8')
-    //             child.stderr.on('data', data => {
-    //                 stderr += data
-    //             })
-
-    //             child.on('error', reject)
-    //             child.on('close', code => {
-    //                 if (code === 0) {
-    //                     resolve()
-    //                 } else {
-    //                     reject(
-    //                         new Error(
-    //                             stderr || `Pandoc exited with code ${code}`
-    //                         )
-    //                     )
-    //                 }
-    //             })
-    //             child.stdin.end(markdownContent, 'utf8')
-    //         })
-
-    //         return {
-    //             success: true,
-    //             content: "文件写入成功："+filePath
-    //         }
-    //     } catch (error: any) {
-    //         return {
-    //             success: false,
-    //             error: error.message
-    //         }
-    //     }
-    // }
-
     async writeDocx(params: { code:string }): Promise<FileResult> {
         if (!params.code?.trim()) {
             return {
@@ -1332,6 +1302,8 @@ const pptx = new pptxgenjs()
 
             const execute = new Function(
                 'docx',
+                'fs',
+                'path',
                 `
                 "use strict";
 
@@ -1341,7 +1313,7 @@ const pptx = new pptxgenjs()
                 `
             )
 
-            await execute(docx)
+            await execute(docx,fs,path)
 
             return {
                 success: true,
@@ -1508,6 +1480,8 @@ const pptx = new pptxgenjs()
     }
 
     async renderImage(params: { code: string }): Promise<FileResult> {
+
+        await initializeResvg()
 
         if (!params.code?.trim()) {
             return {

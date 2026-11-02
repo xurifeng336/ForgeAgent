@@ -3,6 +3,7 @@ import {getShellEnvironment,type ShellEnvironment} from "./shell-environment.js"
 import ShellClient from "./shell-client.js"
 import path from "node:path"
 import type { McpConfig } from "./mcp-client.js"
+import { processManager } from "../utils/process-manager.js"
 
 
 export default class McpStdioProcess {
@@ -37,6 +38,12 @@ export default class McpStdioProcess {
         const env = {
             ...process.env,
 
+            UV_DEFAULT_INDEX:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            PIP_INDEX_URL:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            npm_config_registry:'https://registry.npmmirror.com',
+
             // Python 标准输入输出统一使用 UTF-8
             PYTHONUTF8: '1',
             PYTHONIOENCODING: 'utf-8',
@@ -50,13 +57,19 @@ export default class McpStdioProcess {
         }
 
         this.process = spawn(
-            this.command,
+            this.shellEnvironment.shell,
+            [
+                ...this.shellEnvironment.shellArgs,
+                "-Command",
+                this.command
+            ],
             {
                 env,
-                shell: this.shellEnvironment.shell,
                 stdio: ["pipe", "pipe", "pipe"]
             }
         )
+
+        processManager.register(this.process)
 
         this.process.stdout.on("data", (data) => {
             // console.log("mcp stdio process stdout:",data.toString())

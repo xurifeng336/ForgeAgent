@@ -84,6 +84,14 @@ onBeforeUnmount(() => {
 })
 </script>
 
+<style>
+
+.vue-pdf-embed__page{
+  margin-bottom: 8px !important;
+}
+
+</style>
+
 <style scoped>
 .pdf-preview {
   box-sizing: border-box;

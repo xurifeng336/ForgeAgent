@@ -8,7 +8,7 @@ import express from 'express'
 import os from 'os'
 import fs from "node:fs/promises"
 import cors from 'cors'
-import { installDependency, type DependencyItem } from "../utils/dependency-check.js";
+import { installDependencyWithProtect, type DependencyItem } from "../utils/dependency-check.js";
 import mcpClient from "../clients/mcp-client.js";
 import ShellClient from "../clients/shell-client.js";
 const http = express()
@@ -19,6 +19,7 @@ import { llmBaseUrl } from "../utils/llm-client.js";
 import { checkForUpgrade, runInstaller } from "../utils/upgrade-check.js";
 import pathWin from 'node:path/win32'
 import pathPosix from 'node:path/posix'
+import { processManager } from "../utils/process-manager.js";
 
 function isAbsolutePath(value: string) {
     return path.isAbsolute(value)
@@ -56,7 +57,19 @@ export default class AgentRunTime {
 
     }
 
+    public async stop(){
+      await  processManager.killAll();
+    }
+
     public start(port: number) {
+
+        const uploadLimiter = multer({
+            limits: {
+                fileSize: 1024 * 1024 * 1024,
+                files: 1000
+            }
+        })
+
 
         const httpPort = port + 1
         http.use(cors())
@@ -216,7 +229,7 @@ export default class AgentRunTime {
            res.json({success:true,result:"env已更新"})
         })
 
-        http.post('/uploadSkill', upload.array('files', 1000), async (req, res) => {
+        http.post('/uploadSkill', uploadLimiter.array('files'), async (req, res) => {
             const skillsPath = path.resolve(
                 ShellClient.getRuntimeSkillsDirectory()
             )
@@ -400,6 +413,79 @@ export default class AgentRunTime {
             }
         })
 
+         http.post('/uploadFolder', uploadLimiter.array('files'), async (req, res) => {
+            const {spaceId,rPath} = req.body
+            const space = Array.from(this.workspaces.values()).find(workspace => workspace.spaceId == spaceId)
+            if(!space){
+                return res.json({
+                    success: false,
+                    error: 'workSpace不存在',
+                })
+            }
+            const files = req.files as Express.Multer.File[] 
+            const spacePath = space.workspacePath
+
+            try {
+                if (!files?.length) {
+                    return res.status(400).json({
+                        success: false,
+                        error: '没有上传文件',
+                    })
+                }
+
+                // paths 与 files 按顺序一一对应
+                const paths = JSON.parse(req.body.paths || '[]')
+
+                if (
+                    !Array.isArray(paths) ||
+                    paths.length !== files.length ||
+                    paths.some(p => typeof p !== 'string')
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        error: '上传文件路径信息无效',
+                    })
+                }
+
+
+                // 确保目标根目录存在
+                await fs.mkdir(spacePath, { recursive: true })
+
+                for (let i = 0; i < files.length; i++) {
+                    const filePath = paths[i]
+                    const targetPath = path.join(spacePath, rPath,filePath)
+                    await fs.mkdir(path.dirname(targetPath), {
+                        recursive: true,
+                    })
+                    const writeFile = files[i];
+                    if(writeFile?.buffer){
+                        // wx：禁止在临时目录中覆盖重复文件路径
+                        await fs.writeFile(targetPath, writeFile?.buffer, {
+                            flag: 'wx',
+                        })
+                    }
+                }
+
+                return res.json({
+                    success: true,
+                    result: '上传成功',
+                    data: {
+                        fileCount: files.length,
+                    },
+                })
+            } catch (error) {
+                console.error('上传失败:', error)
+                return res.json({
+                    success: false,
+                    error: error instanceof Error
+                        ? error.message
+                        : '上传失败',
+                })
+            } finally {
+
+            }
+        })
+
         http.post('/getMcpConfig', async (req, res) => {
            const config = await mcpClient.getConfig()
            res.json({success:true,result:config})
@@ -475,21 +561,25 @@ export default class AgentRunTime {
                     }
                 )
 
-                const directories = entries
-                    .filter(entry => entry.isDirectory())
-                    .map(entry => ({
-                        name: entry.name,
-                        isDirectory: true
-                    }))
-                    .sort((a, b) =>
-                        a.name.localeCompare(
-                            b.name,
-                            undefined,
-                            {
-                                sensitivity: 'base'
+                const directories = await Promise.all(
+                    entries
+                        .filter(entry => entry.isDirectory())
+                        .map(async entry => {
+                            const stat = await fs.stat(
+                                path.join(directoryPath, entry.name)
+                            )
+
+                            return {
+                                name: entry.name,
+                                isDirectory: true,
+                                createdTime: stat.birthtimeMs
                             }
-                        )
-                    )
+                        })
+                )
+                // 新创建的排在前面
+                directories.sort((a, b) =>
+                    b.createdTime - a.createdTime
+                )
 
                 res.json({
                     success: true,
@@ -510,13 +600,34 @@ export default class AgentRunTime {
 
         })
 
+        http.post('/createDirectory', async (req, res) => {
+
+            try {
+                const { path } = req.body
+                await fs.mkdir(path, { recursive: true })
+                res.json({
+                    success: true
+                })
+            } catch (e) {
+
+                console.error('listDirectory error:', e)
+
+                res.status(500).json({
+                    success: false,
+                    error: String(e)
+                })
+
+            }
+
+        })
+
         http.post('/installDependency', async (req, res) => {
             console.log("installDependency:",req.body)
             const checkList:DependencyItem[] = req.body;
             const errorList = []
             for (const item of checkList) {
                 try {
-                    const result = await installDependency(item)
+                    const result = await installDependencyWithProtect(item)
                     console.log("dependencies_check",result)
                 } catch (error: any) {
                     const errorItem =  {
@@ -633,6 +744,11 @@ export default class AgentRunTime {
                     const {rPath,scope} = request.params
                     const fullPath =  path.resolve(workspaceContext.getFileScopeRootPath(scope), rPath)
                     const result = await workspaceContext.fileClient.list({path:fullPath})
+                    socket.emit('fetchResponse', {requestId:request.requestId,data:result})
+                }else if(request.method == "file_explore"){
+                    const {rPath,scope} = request.params
+                    const fullPath =  path.resolve(workspaceContext.getFileScopeRootPath(scope), rPath)
+                    const result = workspaceContext.fileClient.revealInFileManager(fullPath)
                     socket.emit('fetchResponse', {requestId:request.requestId,data:result})
                 }else if(request.method == "file_mkdir"){
                     // 例如:  ./src/utils
@@ -927,6 +1043,11 @@ export default class AgentRunTime {
                     const {sessionId,newTitle} = request.params
                     const sucsess = await workspaceContext.setSessionTitle(sessionId,newTitle)
                     socket.emit('fetchResponse', {requestId:request.requestId,data:sucsess})
+                }else if(request.method == "getSpaceInfo"){
+                    socket.emit('fetchResponse', {requestId:request.requestId,data:{
+                        spaceId:workspaceContext.spaceId,
+                        workspacePath:workspaceContext.workspacePath
+                    }})
                 }
 
             })

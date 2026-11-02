@@ -1,7 +1,29 @@
 import { app, BrowserWindow, session ,ipcMain} from 'electron'
 import AgentRuntime from 'agent-runtime'
 import { join } from 'node:path'
-import { Resvg } from '@resvg/resvg-js'
+import { Resvg, initWasm } from '@resvg/resvg-wasm'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+
+let resvgInitPromise: Promise<void> | undefined
+
+function initializeResvg() {
+  if (!resvgInitPromise) {
+    resvgInitPromise = (async () => {
+      const wasmPath = require.resolve('@resvg/resvg-wasm/index_bg.wasm')
+      const wasmBuffer = await readFile(wasmPath)
+
+      await initWasm(wasmBuffer)
+    })().catch(error => {
+      resvgInitPromise = undefined
+      throw error
+    })
+  }
+
+  return resvgInitPromise
+}
 
 app.setName('深蓝矩阵')
 
@@ -97,13 +119,25 @@ if (!gotTheLock) {
     createWindow()
   })
 
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+  let isExiting = false
+
+  app.on('window-all-closed', async () => {
+    if (process.platform === 'darwin' || isExiting) return
+
+    isExiting = true
+
+    try {
+      await agentRuntime.stop()
+    } catch (error) {
+      console.error('Runtime shutdown error:', error)
+    } finally {
       app.quit()
     }
   })
 
   ipcMain.handle('preview:capture-page', async (_event, rect, selection?) => {
+
+    await initializeResvg()
 
     console.log(rect,selection)
     if (!mainWindow || mainWindow.isDestroyed()) {

@@ -2,6 +2,7 @@ import pty, { type IPty } from 'node-pty'
 import ShellClient from './shell-client.js'
 import path from 'node:path'
 import { getShellEnvironment, type ShellEnvironment } from './shell-environment.js'
+import { processManager } from '../utils/process-manager.js'
 
 export default class Terminal{
 
@@ -32,6 +33,13 @@ export default class Terminal{
 
         const env: NodeJS.ProcessEnv = {
             ...process.env,
+            
+            UV_DEFAULT_INDEX:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            PIP_INDEX_URL:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            npm_config_registry:'https://registry.npmmirror.com',
+
             PYTHONUTF8: '1',
             PYTHONIOENCODING: 'utf-8',
         }
@@ -56,11 +64,17 @@ export default class Terminal{
             originalPath ?? ''
         ].join(path.delimiter)
 
-        this.ptyProcess = pty.spawn(this.shellEnvironment.shell, [], {
-            name:'xterm-color',
-            cwd:this.workspacePath,
-            env
-        })
+        this.ptyProcess = pty.spawn(
+            this.shellEnvironment.shell,
+            this.shellEnvironment.shellArgs, 
+            {
+                name:'xterm-color',
+                cwd:this.workspacePath,
+                env
+            }
+        )
+
+        processManager.registerPty(this.ptyProcess)
 
         this.ptyProcess.onData(data => {
             this.dataCallBacks.get('data')?.(data)

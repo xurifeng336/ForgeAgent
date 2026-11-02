@@ -8,10 +8,15 @@ export default function(){
                     content:string,
                     from:string,
                     complete:boolean,
+                    ellipsis?:boolean
                     attachments?:{path:string,name:string,type:string}[]
                    }[]>([])
 
-    let computedLogs = computed(() => logs.value.map(log=>({...log,content:log.content.replace(/<content_released>(.*?)<\/content_released>/g,"<>内容已释放，正在获取完整历史内容</>")})))
+    let computedLogs = computed(() => logs.value.map(log=>({...log,
+                                                            content:log.content.replace(/<content_released>(.*?)<\/content_released>/g,
+                                                                                        "<>内容已释放，正在获取完整历史内容</>"),
+                                                            ellipsis:log.ellipsis ?? true
+                                                           })))
     
     let socket:SocketClient = new SocketClient();
     let hisLoaded = false;
@@ -40,9 +45,6 @@ export default function(){
 
         //收到指令消息
         socket.on('message', (res: any) => {
-          res.content = res?.content.replace("<content_released>", "<>")
-                                    .replace("写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。", "获取完整内容 ...")
-                                    .replace("</content_released>", "</>");
           const message = logs.value.find(item=>item.uuid == res.uuid);
           if(message){
             message.content += res.content

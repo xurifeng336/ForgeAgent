@@ -5,6 +5,7 @@ import path from "node:path"
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import skillClient from "./skill-client.js"
+import { processManager } from "../utils/process-manager.js"
 
 const execAsync = promisify(exec)
 
@@ -224,6 +225,7 @@ export default class ShellClient {
         let actualCommand = command
         if (this.shellEnvironment.shellName === "PowerShell") {
             actualCommand = `
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force;
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false);
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false);
 $OutputEncoding = [Console]::OutputEncoding;
@@ -240,6 +242,12 @@ ${command}
 
         const env:any = {
             ...process.env,
+
+            UV_DEFAULT_INDEX:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            PIP_INDEX_URL:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            npm_config_registry:'https://registry.npmmirror.com',
             
             // skill配置的环境变量
             ...await skillClient.getAllSkillEnvs(),
@@ -255,7 +263,8 @@ ${command}
         }
 
         try {
-            const result = await execAsync(actualCommand, {
+            
+            const promise = execAsync(actualCommand, {
                 cwd: this.workspacePath,
                 shell: this.shellEnvironment.shell,
                 env, // 注入环境变量
@@ -264,6 +273,11 @@ ${command}
                 // 最大输出 10MB
                 maxBuffer: 10 * 1024 * 1024
             })
+
+
+            processManager.register(promise.child)
+
+            const result = await promise
 
             return {
                 success: true,

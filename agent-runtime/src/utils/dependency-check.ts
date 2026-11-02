@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
-import yauzl from 'yauzl-promise'
+import yauzl from 'yauzl'
 import { createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 
@@ -95,11 +95,13 @@ async function extractZip(
 
     await fs.mkdir(destination, { recursive: true })
 
-    const zip = await yauzl.open(archivePath)
+    const zip = await yauzl.openPromise(archivePath, {
+        autoClose: false
+    })
 
     try {
-        for await (const entry of zip) {
-            const name = entry.filename.replace(/\\/g, '/')
+        for await (const entry of zip.eachEntry()) {
+            const name = entry.fileName.replace(/\\/g, '/')
 
             const targetPath = path.resolve(
                 destination,
@@ -117,7 +119,7 @@ async function extractZip(
                 relativePath.startsWith(`..${path.sep}`) ||
                 path.isAbsolute(relativePath)
             ) {
-                throw new Error(`ZIP 包含非法路径：${entry.filename}`)
+                throw new Error(`ZIP 包含非法路径：${entry.fileName}`)
             }
 
             if (name.endsWith('/')) {
@@ -130,18 +132,31 @@ async function extractZip(
             })
 
             await pipeline(
-                await entry.openReadStream(),
+                await zip.openReadStreamPromise(entry),
                 createWriteStream(targetPath)
             )
         }
     } finally {
-        await zip.close()
+        zip.close()
     }
 }
 
-export async function installDependency(
-    item: DependencyItem
-): Promise<DependencyResult> {
+const installPromiseMap = new Map<string,Promise<DependencyResult>>()
+
+export async function installDependencyWithProtect(item: DependencyItem):Promise<DependencyResult>{
+    const existing = installPromiseMap.get(item.name)
+    if (existing) return existing
+
+    const promise = installDependency(item)
+                    .finally(() => {
+                        installPromiseMap.delete(item.name)
+                    })
+
+    installPromiseMap.set(item.name, promise)
+    return promise
+}
+
+async function installDependency(item: DependencyItem): Promise<DependencyResult> {
 
     await fs.mkdir(dependenciesDir, { recursive: true })
 

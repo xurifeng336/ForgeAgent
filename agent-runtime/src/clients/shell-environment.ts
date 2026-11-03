@@ -20,7 +20,13 @@ export type ShellEnvironment = {
      * 给模型看的 Shell 名称
      */
     shellName: string,
-    shellArgs: string[]
+
+    shellArgs: string[],
+
+     /**
+     * 执行命令的参数，例如 -Command、/C、-c
+     */
+    commandArg : string
 }
 
 /**
@@ -106,8 +112,9 @@ function findExecutable(name: string): string | null {
  */
 function getWindowsShell(): {
     shell: string
-    shellName: string
-    shellArgs: string[]
+    shellName: string,
+    shellArgs: string[],
+    commandArg: string
 } {
     // 1. PowerShell 7
     const pwsh = findExecutable("pwsh")
@@ -116,7 +123,8 @@ function getWindowsShell(): {
         return {
             shell: pwsh,
             shellName: "PowerShell",
-            shellArgs: ["-ExecutionPolicy", "Bypass"]
+            shellArgs: ["-ExecutionPolicy", "Bypass"],
+            commandArg: "-Command"
         }
     }
 
@@ -127,7 +135,8 @@ function getWindowsShell(): {
         return {
             shell: powershell,
             shellName: "PowerShell",
-            shellArgs: ["-ExecutionPolicy", "Bypass"]
+            shellArgs: ["-ExecutionPolicy", "Bypass"],
+            commandArg: "-Command"
         }
     }
 
@@ -135,7 +144,8 @@ function getWindowsShell(): {
     return {
         shell: process.env.ComSpec ?? "cmd.exe",
         shellName: "CMD",
-        shellArgs: []
+        shellArgs: [],
+        commandArg: "/C"
     }
 }
 
@@ -152,8 +162,9 @@ function getWindowsShell(): {
  */
 function getLinuxShell(): {
     shell: string
-    shellName: string
-    shellArgs: string[]
+    shellName: string,
+    shellArgs: string[],
+    commandArg: string
 } {
 
     const userShell = process.env.SHELL
@@ -163,7 +174,8 @@ function getLinuxShell(): {
         return {
             shell: userShell,
             shellName: path.basename(userShell),
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -173,7 +185,8 @@ function getLinuxShell(): {
         return {
             shell: bash,
             shellName: "bash",
-             shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -183,7 +196,8 @@ function getLinuxShell(): {
         return {
             shell: sh,
             shellName: "sh",
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -207,8 +221,9 @@ function getLinuxShell(): {
  */
 function getMacShell(): {
     shell: string
-    shellName: string
-    shellArgs:string[]
+    shellName: string,
+    shellArgs: string[],
+    commandArg: string
 } {
 
     const userShell = process.env.SHELL
@@ -218,7 +233,8 @@ function getMacShell(): {
         return {
             shell: userShell,
             shellName: path.basename(userShell),
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -228,7 +244,8 @@ function getMacShell(): {
         return {
             shell: zsh,
             shellName: "zsh",
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -238,7 +255,8 @@ function getMacShell(): {
         return {
             shell: bash,
             shellName: "bash",
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 
@@ -248,7 +266,8 @@ function getMacShell(): {
         return {
             shell: sh,
             shellName: "sh",
-            shellArgs:[]
+            shellArgs: [],
+            commandArg: "-c"
         }
     }
 

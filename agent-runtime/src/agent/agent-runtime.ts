@@ -20,6 +20,10 @@ import { checkForUpgrade, runInstaller } from "../utils/upgrade-check.js";
 import pathWin from 'node:path/win32'
 import pathPosix from 'node:path/posix'
 import { processManager } from "../utils/process-manager.js";
+import dotenv from 'dotenv'
+
+// 加载 .env 如果环境变量已存在，dotenv 默认不会覆盖它们。
+dotenv.config();
 
 function isAbsolutePath(value: string) {
     return path.isAbsolute(value)
@@ -48,6 +52,9 @@ export interface AgentRunTimeOptions {
     isElectron: boolean
 }
 
+
+let httpBaseUrl = process.env.HTTP_BASE_URL
+
 export default class AgentRunTime {
 
     private workspaces: Map<string, WorkspaceContext> = new Map<string, WorkspaceContext>()
@@ -70,8 +77,9 @@ export default class AgentRunTime {
             }
         })
 
-
         const httpPort = port + 1
+        httpBaseUrl = httpBaseUrl || `http://localhost:${httpPort}`
+
         http.use(cors())
         http.use(express.json())
         http.use('/preview/:scope/:spaceId', (req, res, next) => {
@@ -123,7 +131,7 @@ export default class AgentRunTime {
                 .split(path.sep)
                 .map(encodeURIComponent)
                 .join('/')
-            let previewUrl = `http://localhost:${httpPort}/preview/${scope || 'workspace'}/${workspace.spaceId}/${previewPath}`
+            let previewUrl = `${httpBaseUrl}/preview/${scope || 'workspace'}/${workspace.spaceId}/${previewPath}`
             
             // 禁止预览根目录以外的文件
             if (
@@ -413,7 +421,7 @@ export default class AgentRunTime {
             }
         })
 
-         http.post('/uploadFolder', uploadLimiter.array('files'), async (req, res) => {
+        http.post('/uploadFolder', uploadLimiter.array('files'), async (req, res) => {
             const {spaceId,rPath} = req.body
             const space = Array.from(this.workspaces.values()).find(workspace => workspace.spaceId == spaceId)
             if(!space){
@@ -509,16 +517,42 @@ export default class AgentRunTime {
         })
        
         http.post('/listDirectory', async (req, res) => {
+            const normalizeDirectoryPath = (directoryPath: string): string => {
+                if (!directoryPath) return ''
+
+                // 统一路径分隔符
+                directoryPath = directoryPath.replace(/\\/g, '/')
+
+                // Linux / macOS
+                if (process.platform !== 'win32') {
+                    if (!directoryPath.startsWith('/')) {
+                        directoryPath = '/' + directoryPath
+                    }
+                }
+
+                return path.normalize(directoryPath)
+            }
+
+            const isDirectory = async (path: string): Promise<boolean> => {
+                try {
+                    return (await fs.stat(path)).isDirectory()
+                } catch {
+                    return false
+                }
+            }
 
             try {
 
                 let directoryPath = req.body?.path
 
+                directoryPath = normalizeDirectoryPath(directoryPath)
+
                 if (directoryPath === '@default') {
                     directoryPath = path.join(os.homedir(), 'Desktop')
                 }
+
                 // "" 表示文件系统根入口
-                if (!directoryPath) {
+                if (!await isDirectory(directoryPath)) {
 
                     if (process.platform === 'win32') {
 
@@ -548,10 +582,12 @@ export default class AgentRunTime {
                         })
 
                         return
+                    }else if(process.platform === 'linux') {
+                        directoryPath = '/workspaces'
+                        await fs.mkdir(directoryPath, { recursive: true })
+                    }else{
+                        directoryPath = os.homedir()
                     }
-
-                    // Linux / macOS
-                    directoryPath = '/'
                 }
 
                 const entries = await fs.readdir(
@@ -622,9 +658,16 @@ export default class AgentRunTime {
         })
 
         http.post('/installDependency', async (req, res) => {
-            console.log("installDependency:",req.body)
             const checkList:DependencyItem[] = req.body;
             const errorList = []
+            if(process.platform === 'linux'){
+                res.json({
+                    success: true,
+                    message: '服务端无需安装依赖....',
+                })
+                return;
+            }
+            console.log("installDependency:",req.body)
             for (const item of checkList) {
                 try {
                     const result = await installDependencyWithProtect(item)
@@ -964,7 +1007,7 @@ export default class AgentRunTime {
                         .split(path.sep)
                         .map(encodeURIComponent)
                         .join('/')
-                    let previewUrl = `http://localhost:${httpPort}/preview/${scope || 'workspace'}/${workspaceContext.spaceId}/${previewPath}`
+                    let previewUrl = `${httpBaseUrl}/preview/${scope || 'workspace'}/${workspaceContext.spaceId}/${previewPath}`
                     
                     // 禁止预览根目录以外的文件
                     if (

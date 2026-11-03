@@ -128,7 +128,7 @@ class AgentLoop {
         
         
         const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
-        console.log(systemPrompt)
+        // console.log(systemPrompt)
 
         const theRoundLLMMessages:LLMMessage[] = [];
         // 添加系统提示词
@@ -415,6 +415,7 @@ class AgentLoop {
                 frontBuffer = ""
                 console.log(`\nsession id:${agentContext.session.sessionId} error ------->: ${e} \n`);
             }
+
         }
 
         agentContext.session.setRunning(false)

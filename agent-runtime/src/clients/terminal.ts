@@ -64,6 +64,7 @@ export default class Terminal{
             originalPath ?? ''
         ].join(path.delimiter)
 
+
         this.ptyProcess = pty.spawn(
             this.shellEnvironment.shell,
             this.shellEnvironment.shellArgs, 

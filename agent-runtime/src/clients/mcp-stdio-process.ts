@@ -56,12 +56,12 @@ export default class McpStdioProcess {
             ].join(path.delimiter)
         }
 
+
         this.process = spawn(
             this.shellEnvironment.shell,
-            [
-                ...this.shellEnvironment.shellArgs,
-                "-Command",
-                this.command
+            [  ...this.shellEnvironment.shellArgs,
+               this.shellEnvironment.commandArg,
+               this.command
             ],
             {
                 env,

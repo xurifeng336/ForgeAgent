@@ -27,7 +27,7 @@
                     <span>编辑</span>
                 </div>
 
-                <div @click="showRegionSelect=true"  
+                <div @click="regionSelect()"  
                       size="tiny"
                       class="action_item"
                       v-if="isRegionSelectIcon()"
@@ -172,6 +172,9 @@ import RegionSelector from './RegionSelector.vue';
 import { eventBus } from '../event/event-bus.ts';
 import PdfEmbedViewer from './pdf-embed-viewer.vue';
 import DocxDesignViewer from './docx-design-viewer.vue';
+import { useMessage } from 'naive-ui';
+
+const message = useMessage()
 
 
 const viewerContainer = ref<HTMLElement|null>(null)
@@ -179,6 +182,15 @@ const showCapture = ref(false)
 const captureUrl = ref(null)
 
 const showRegionSelect = ref(false)
+
+function regionSelect(){
+    const isElectron = !!(window as any).electron
+    if(!isElectron){
+        message.info("此功能需要在桌面端使用")
+        return
+    }
+    showRegionSelect.value = true
+}
 
 async function onConfirmRegion(region: {
   x: number

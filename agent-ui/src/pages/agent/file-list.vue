@@ -495,6 +495,11 @@ const currentIndocator = ref<Indicator>(indicators.value[0])
 const files = ref<FileItem[]>([])
 
 function explore(file:FileItem){
+    const isElectron = !!(window as any).electron
+    if(!isElectron){
+        message.info("此功能需要在桌面端使用")
+        return
+    }
     props.spaceClient.fetch({
         method:"file_explore",
         params:{

@@ -5,7 +5,7 @@
              ref="logContainerViewRef"
              @scroll="handleLogsScroll">
              <div v-for="log in computedLogs" style="margin-bottom: 0;" class="log-item">
-                <div style="height: 23px;margin-bottom: -8px;margin-top: 8px;" 
+                <div style="height: 23px;margin-bottom: 8px;margin-top: 8px;" 
                      v-if="log.from == 'server'"
                 >
                     <div style="display: flex;

@@ -315,8 +315,8 @@ async function installLevel2Dependency(){
             url:"https://oss.sjclass.com/20261013/fdcd1c73-6ff6-4ba1-a7df-fa01acede975.zip",
         },{
             name:"LibreOffice",
-            version:"26.2.4.2",
-            url:"https://oss.sjclass.com/20261031/2e97ecef-24e2-4706-ad9e-8194556cc7b5.zip",
+            version:"26.2.4.2_1",
+            url:"https://oss.sjclass.com/20261104/4deccb5f-5eeb-49f1-8062-9320f19435c3.zip",
         },
     ]
 
@@ -335,6 +335,8 @@ async function installLevel2Dependency(){
     }
 }
 
+let checkUpgradeTimer:any = null;
+
 onMounted(async()=>{
     console.log("workspacePath--->:",props.workspacePath)
     spaceClient.connect("workspace",{
@@ -344,17 +346,32 @@ onMounted(async()=>{
     spaceClient.on("connected", (_res) => {
         console.log("连接到workspace：",props.workspacePath)
 
+        spaceClient.on("upgrade",handleupgradeRes)
+
+        // 首次检查升级
         spaceClient.emit("upgrade",{
             method:"check",
         })
+        if(checkUpgradeTimer){
+            clearInterval(checkUpgradeTimer)
+            checkUpgradeTimer = null
+        }
+        // 5分钟检查一次升级
+        checkUpgradeTimer = setInterval(()=>{
+            spaceClient.emit("upgrade",{
+                method:"check",
+            })
+        },1000*60*5) 
 
-        spaceClient.on("upgrade",handleupgradeRes)
     })
 
     spaceClient.on("disconnect", (_res) => {
         console.log("从workspace断开连接：",props.workspacePath)
-
         spaceClient.off("upgrade",handleupgradeRes)
+        if(checkUpgradeTimer){
+          clearInterval(checkUpgradeTimer)
+          checkUpgradeTimer = null
+        }
     })
 
     eventBus.on('chat:paste-image-request', handleChatPastRequest)
@@ -371,6 +388,11 @@ onBeforeUnmount(()=>{
     eventBus.off('chat:paste-image-request', handleChatPastRequest)
 
     window.removeEventListener('click', handlePreviewClick)
+
+    if(checkUpgradeTimer){
+       clearInterval(checkUpgradeTimer)
+       checkUpgradeTimer = null
+    }
 })
 
 

@@ -76,6 +76,16 @@ class AgentLoop {
                                                                             .map(command => `- ${command}`)
                                                                             .join("\n")
                                            )
+        if(process.platform === "win32"){
+            systemPrompt = systemPrompt.replace("{LibreOffice_Use}",`
+#### LibreOffice（soffice）使用规范：
+- 必须使用 \`soffice.cmd\` 命令。
+- 不能带 \`-env:UserInstallation\`。
+- 必须使用 \`--headless\` ，避免打开图形化界面。
+                `)
+        }else{
+           systemPrompt = systemPrompt.replace("{LibreOffice_Use}","")
+        }
         return systemPrompt
     }
 
@@ -128,7 +138,7 @@ class AgentLoop {
         
         
         const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
-        // console.log(systemPrompt)
+        console.log(systemPrompt)
 
         const theRoundLLMMessages:LLMMessage[] = [];
         // 添加系统提示词

@@ -16,6 +16,7 @@
 - Bash/Zsh 使用 Here Document 语法，必须使用 <<'EOF' 开始，EOF 结束，且开始和结束标记必须单独占一行。
 
 非交互式执行规范：
+
 - 所有 Shell 命令必须采用非交互式执行方式，不得等待用户手动输入、确认或选择。根据当前 Shell 环境和命令类型，使用适当的静默、自动确认或非交互参数。
 - Windows PowerShell 5.1 使用 Invoke-WebRequest 时，必须添加 -UseBasicParsing，避免触发交互式安全确认。
 
@@ -29,8 +30,7 @@
 
 skill 使用规则：
 
-- 如果当前问题属于某个 skill 的适用范围，且该 skill 尚未加载到当前上下文时，必须通过工具调用该 skill。
-- 如果当前问题属于某个 skill 的适用范围，且该 skill 已经存在于当前上下文时，不能重复通过工具调用该 skill。
+- 如果当前问题属于某个 skill 的适用范围，通过工具 skill_loadSkill 加载该 skill。
 - 请勿将专有 skill 的固定输出模板或特定语气要求跨领域套用到不相关的普通查询或其它 skill 中。
 
 skill 环境变量规则：
@@ -59,11 +59,9 @@ skill 环境变量规则：
 
 `<a data-preview="url" href="http://localhost:8973/preview/xxx/index.html">http://localhost:8973/preview/xxx/index.html</a>`
 
-
 ---
 
 {LibreOffice_Use}
-
 
 #### Office 文档生成与检查流程：
 
@@ -76,9 +74,25 @@ skill 环境变量规则：
 
 #### 文档转PDF约定：
 
-|  输入类型  |  推荐路线  |
-|   :---    |   :---    |
-|  Markdown  |  Pandoc → HTML + CSS → Chrome CDP → PDF |
-|  Office    |  LibreOffice soffice → PDF              |
+| 输入类型 | 推荐路线                                  |
+| :------- | :---------------------------------------- |
+| Markdown | Pandoc → HTML + CSS → Chrome CDP → PDF |
+| Office   | LibreOffice soffice → PDF                |
 
 模型可根据文档内容和实际排版效果，自主调整 HTML、CSS 和转换参数。
+
+---
+
+**工具调用结果释放与恢复约定：**
+- 示例：
+  ```json
+    {
+      "role":"tool",
+      "tool_call_id":"call_00_2sQoPoqFGm70Tu5h4JdF0435",
+      "content":"{\"message\":\"<content_released></content_released>\",\"suggestion\":\"使用 file_read 重新读取。\"}"
+    }
+  ```
+- `content` 中出现 `<content_released></content_released>` 表示：该工具调用结果的原始内容已被释放，不再保存在上下文。
+- 后续轮次如果需要延续、引用、核对或处理该工具结果，必须首先按照 `suggestion` 指定的方式重新读取，读取成功后才能继续。
+- 不得使用自己之前生成的回答、摘要或记忆替代已释放的原始工具结果。
+- 如果后续任务与该工具结果无关，则无需读取。

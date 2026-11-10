@@ -133,32 +133,32 @@ export default class AgentSession {
             for(const tool of message.tool_calls){
                 if(tool.function.name === "file_write") {
                     const args = JSON.parse(tool.function.arguments);
-                    args.content =  "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.content =  "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_edit"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.oldContent = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
-                    args.newContent = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.oldContent = "<content_released></content_released>"
+                    args.newContent = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_writeDocx"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_writeExcel"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_writePptx"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_renderImage"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }else if(tool.function.name === "file_renderShortVideo"){
                     const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released>写入内容已释放，不是实际写入内容；如需使用原内容，请重新读取文件。</content_released>"
+                    args.code = "<content_released></content_released>"
                     tool.function.arguments = JSON.stringify(args);
                 }
             }
@@ -169,13 +169,22 @@ export default class AgentSession {
             if(action){
                  // 改写 file.read 的返回内容
                 if(action.function.name === "file_read"){
-                    message.content = "<content_released>文件内容已释放，不是实际文件内容；如需使用文件内容，请重新调用 file.read</content_released>"
+                    message.content = JSON.stringify({
+                        "message": "<content_released></content_released>",
+                        "suggestion": "使用 file_read 重新读取。"
+                    })
                 }// 改写 file.imageRead 的返回内容
                 else if(action.function.name === "file_imageRead"){
-                    message.content = "<content_released>文件内容已释放，不是实际文件内容；如需使用文件内容，请重新调用 file.imageRead</content_released>"
+                    message.content = JSON.stringify({
+                        "message": "<content_released></content_released>",
+                        "suggestion": `使用 file_imageRead 重新读取。`
+                    })
                 }// 改写 skill.loadSkill 的返回内容
                 else if(action.function.name === "skill_loadSkill"){
-                    message.content = "<content_released>文件内容已释放，不是实际文件内容；如需使用文件内容，请重新调用 skill.loadSkill</content_released>"
+                    message.content = JSON.stringify({
+                        "message": "<content_released></content_released>",
+                        "suggestion": `使用 skill_loadSkill 重新读取。`
+                    })
                 }// 改写 mcp/shell 返回内容
                 else if(action.function.name.startsWith("mcp_") || action.function.name.startsWith("shell_")){
                    const content = message.content;
@@ -187,8 +196,8 @@ export default class AgentSession {
                       await fs.writeFile(releasePath, content, "utf-8");
                       message.content = JSON.stringify({
                         "release_path": releasePath,
-                        "message": "<content_released>原始内容过长，完整原始内容已保存至文件。</content_released>",
-                        "suggestion": "如需查看或处理原始内容，请使用 file_read 工具读取 release_path 指定的文件。"
+                        "message": "<content_released></content_released>",
+                        "suggestion": "使用 file_read 工具读取 release_path 指定的文件。"
                       })
                    }
                 }

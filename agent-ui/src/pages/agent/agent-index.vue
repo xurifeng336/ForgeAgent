@@ -87,13 +87,15 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref,defineAsyncComponent } from 'vue';
 import SocketClient from '@/utils/socket-client.ts';
 import SessionList from './sessoin-list.vue'
 import FileList from './file-list.vue';
 import Chat from './chat.vue';
-import Terminal from './terminal.vue';
-import FileViewer from './viewer/file-viewer.vue';
+
+const Terminal = defineAsyncComponent(() => import('./terminal.vue'));
+const FileViewer = defineAsyncComponent(() => import('./viewer/file-viewer.vue'));
+
 import ChatEmpty from './chat-empty.vue';
 import { eventBus } from './event/event-bus.ts';
 import { setSpaceClient } from '@/utils/space-client.ts';

@@ -601,15 +601,27 @@ export default class AgentRunTime {
                     entries
                         .filter(entry => entry.isDirectory())
                         .map(async entry => {
-                            const stat = await fs.stat(
-                                path.join(directoryPath, entry.name)
-                            )
 
-                            return {
-                                name: entry.name,
-                                isDirectory: true,
-                                createdTime: stat.birthtimeMs
+                            try {
+                                const stat = await fs.stat(
+                                    path.join(directoryPath, entry.name)
+                                )
+
+                                return {
+                                    name: entry.name,
+                                    isDirectory: true,
+                                    createdTime: stat.birthtimeMs
+                                }
+
+                            } catch {
+                                // 无权限读取属性时，仍然保留目录
+                                return {
+                                    name: entry.name,
+                                    isDirectory: true,
+                                    createdTime: 0
+                                }
                             }
+
                         })
                 )
                 // 新创建的排在前面
@@ -791,6 +803,7 @@ export default class AgentRunTime {
                 }else if(request.method == "file_explore"){
                     const {rPath,scope} = request.params
                     const fullPath =  path.resolve(workspaceContext.getFileScopeRootPath(scope), rPath)
+                    console.log("file_explore fullPath:",fullPath)
                     const result = workspaceContext.fileClient.revealInFileManager(fullPath)
                     socket.emit('fetchResponse', {requestId:request.requestId,data:result})
                 }else if(request.method == "file_mkdir"){

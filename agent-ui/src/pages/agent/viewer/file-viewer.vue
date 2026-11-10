@@ -79,11 +79,6 @@
                     :key="filePath"
                     :url="`data:${fileResult.mimeType};base64,${fileResult.content}`"
                     ></ImageViewer>
-                <!-- <DocxViewer
-                    v-if="fileResult?.type === 'document' && currentMode === 'view'"
-                    :key="filePath"
-                    :preview-url="(fileResult as any)?.previewUrl"
-                    ></DocxViewer> -->
                 <DocxDesignViewer 
                     v-if="fileResult?.type === 'document' && currentMode === 'view'"
                     :key="filePath"
@@ -96,11 +91,11 @@
                     :preview-url="(fileResult as any)?.previewUrl"
                     ></ExcelViewer>
 
-                <!-- <pdfViewer
-                    v-if="fileResult?.type === 'pdf' && currentMode === 'view'"
+                <CscViewer
+                    v-if="fileResult?.type === 'csv' && currentMode === 'view'"
                     :key="filePath"
-                    :preview-url="(fileResult as any)?.previewUrl"
-                    ></pdfViewer> -->
+                    :data="fileResult?.content"
+                ></CscViewer>
                 <PdfEmbedViewer
                     v-if="fileResult?.type === 'pdf' && currentMode === 'view'"
                     :key="filePath"
@@ -135,44 +130,30 @@
         
       
     </div>
-
-    <!-- <n-modal
-        v-model:show="showCapture"
-        style="box-shadow: none !important;"
-    >
-      <div style="width: 75vw;
-                  height: 85vh;
-                  display: flex;
-                  border-radius: 10px;
-                  padding: 0px 0px;
-                  padding-top: 0px;
-                  background-color: var(--background-color);
-                  flex-direction: column;">
-            <img :src="captureUrl" style="object-fit: contain;max-width: 100%;max-height: 100%;"/>      
-      </div>
-    </n-modal> -->
 </template>
 
 <script setup lang="ts">
 import type SocketClient from '@/utils/socket-client';
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import CodeViewer from './code-viewer.vue'
-import MarkdownViewer from './markdown-viewer.vue';
-import HtmlViewer from './html-viewer.vue';
-import unknownViewer from './unknown-viewer.vue';
-import ImageViewer from './image-viewer.vue';
-// import DocxViewer from './docx-viewer.vue';
-import ExcelViewer from './excel-viewer.vue';
-import pptViewer from './ppt-viewer.vue';
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+const CodeViewer = defineAsyncComponent(() => import('./code-viewer.vue'));
+const MarkdownViewer = defineAsyncComponent(() => import('./markdown-viewer.vue'));
+const HtmlViewer = defineAsyncComponent(() => import('./html-viewer.vue'));
+const unknownViewer = defineAsyncComponent(() => import('./unknown-viewer.vue'));
+const ImageViewer = defineAsyncComponent(() => import('./image-viewer.vue'));
+const ExcelViewer = defineAsyncComponent(() => import('./excel-viewer.vue'));
+const pptViewer = defineAsyncComponent(() => import('./ppt-viewer.vue'));
+const HtmlVideoViewer = defineAsyncComponent(() => import('./html-video-viewer.vue'));
+const HtmlAudioViewer = defineAsyncComponent(() => import('./html-audio-viewer.vue'));
+const loadingViewer = defineAsyncComponent(() => import('./loading-viewer.vue'));
+const PdfEmbedViewer = defineAsyncComponent(() => import('./pdf-embed-viewer.vue'));
+const DocxDesignViewer = defineAsyncComponent(() => import('./docx-design-viewer.vue'));
+const CscViewer = defineAsyncComponent(() => import('./csv-viewer.vue'));
+
+import { useMessage } from 'naive-ui';
 import type { FileScope } from '../file-list.vue';
-import HtmlVideoViewer from './html-video-viewer.vue';
-import HtmlAudioViewer from './html-audio-viewer.vue';
-import loadingViewer from './loading-viewer.vue';
 import RegionSelector from './RegionSelector.vue';
 import { eventBus } from '../event/event-bus.ts';
-import PdfEmbedViewer from './pdf-embed-viewer.vue';
-import DocxDesignViewer from './docx-design-viewer.vue';
-import { useMessage } from 'naive-ui';
 
 const message = useMessage()
 
@@ -250,6 +231,7 @@ type FileContentType =
     | 'document'      // Word  专用结构化内容
     | 'pdf'           // pdf   专用结构化内容  
     | 'spreadsheet'   // Excel 专用结构化内容 (docx的已经通过pandoc转为markdown了)
+    | 'csv'           // CSV   专用结构化内容
     | 'presentation'  // PPT   专用结构化内容
 interface FileResult {
     success: boolean
@@ -324,6 +306,11 @@ async function loadFile(rPath:string){
     console.log(res)
     if(res.language === "html"){
         res.type = "html"
+    }else if(res.type === "spreadsheet"){
+        const ext = rPath.toLowerCase().split(".")?.pop() || ""
+        if(ext === "csv"){  
+            res.type = "csv"
+        }
     }else{
         const videoExts = ["mp4","mkv","mov","avi","wmv","flv"]
         const audioExts = ["mp3","wav","ogg","flac","m4a"]

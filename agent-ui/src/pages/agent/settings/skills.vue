@@ -117,10 +117,10 @@
 <script setup lang="ts">
 import FolderUpload, { type UploadFileItem } from '@/components/FolderUpload.vue';
 import { agentHttpBaseUrl } from '@/utils/pro-config';
-import { h, onMounted, ref } from 'vue';
+import { defineAsyncComponent, h, onMounted, ref } from 'vue';
 import FileList from '../file-list.vue';
 import { getSpaceClient } from '@/utils/space-client';
-import FileViewer from '../viewer/file-viewer.vue';
+const FileViewer = defineAsyncComponent(() => import('../viewer/file-viewer.vue'));
 import { useModal,NButton,useMessage  } from 'naive-ui'
 const modal = useModal()
 const message = useMessage()

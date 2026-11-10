@@ -152,12 +152,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import DirectoryPicker from './viewer/directory-picker.vue';
-import AgentIndex from './agent-index.vue';
+const AgentIndex = defineAsyncComponent(() => import('./agent-index.vue'));
+const SettingsIndex = defineAsyncComponent(() => import('./settings/settings-index.vue'));
 import {agentHttpBaseUrl} from "@/utils/pro-config";
 import { useMessage} from 'naive-ui'
-import SettingsIndex from './settings/settings-index.vue';
+
 
 const showInstalling = ref(false)
 const installPercent = ref(0)

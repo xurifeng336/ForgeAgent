@@ -16,6 +16,7 @@ import { RESOURCES_DIR } from "../utils/path-utils.js"
 import * as docx from 'docx'
 import { Resvg, initWasm } from '@resvg/resvg-wasm'
 import { readFile } from 'node:fs/promises'
+import { spawn } from "node:child_process"
 
 const require = createRequire(import.meta.url)
 
@@ -251,7 +252,7 @@ export default class FileClient {
         return [
             {
                 "name": "read",
-                "description": "读取并解析指定文件的内容。用于查看、分析、总结或确认文件内容。需要读取文件内容时，必须优先使用 file.read，不要使用 shell、Python 或其他命令自行读取文件。除普通文本和代码文件外，file.read 也负责处理常见文档格式，包括 Word（.doc、.docx）、Excel（.xls、.xlsx）、PowerPoint（.ppt、.pptx）以及其他支持的文档格式，工具会自动解析或转换文档内容后返回。需要读取文档内容时也必须使用 file.read，不要通过 shell 解压、解析 XML 或使用 Python 自行提取文档内容。图片不使用此工具，需要理解或识别图片内容时使用 file.imageRead。",
+                "description": "读取并解析指定文件的内容。用于查看、分析、总结或确认文件内容。需要 读取/重新读取 文件内容时，必须优先使用 file.read，不要使用 shell、Python 或其他命令自行读取文件。除普通文本和代码文件外，file.read 也负责处理常见文档格式，包括 Word（.doc、.docx）、Excel（.xls、.xlsx）、PowerPoint（.ppt、.pptx）以及其他支持的文档格式，工具会自动解析或转换文档内容后返回。需要读取文档内容时也必须使用 file.read，不要通过 shell 解压、解析 XML 或使用 Python 自行提取文档内容。图片不使用此工具，需要理解或识别图片内容时使用 file.imageRead。",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -531,9 +532,13 @@ const pptx = new pptxgenjs()
 
     revealInFileManager(filePath: string):FileResult {
         const platform = process.platform
-
         if (platform === 'win32') {
-            execFile('explorer.exe', [`/select,${filePath}`])
+            const fullPath = path.resolve(filePath)
+            const child = spawn('explorer.exe', ['/select,', fullPath], {
+                detached: true,
+                stdio: 'ignore'
+            })
+            child.unref()
         } else if (platform === 'darwin') {
             execFile('open', ['-R', filePath])
         } else {

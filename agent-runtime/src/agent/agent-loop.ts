@@ -9,6 +9,9 @@ import { getContextWindow, getLLMModelInfo, llmClient } from "../utils/llm-clien
 import type { ChatCompletionCreateParamsStreaming } from "openai/resources";
 import ShellClient from "../clients/shell-client.js";
 import { RESOURCES_DIR } from "../utils/path-utils.js";
+import taskClient from "../clients/task-client.js";
+import { resolve } from "node:dns";
+import { rejects } from "node:assert";
 
 export type ToolCallAction = {
     index?: number
@@ -24,15 +27,11 @@ export type ToolCallAction = {
 
 class AgentLoop {
 
-    private async callActions(workSpaceContext:WorkspaceContext,actions:ToolCallAction[],session:AgentSession):Promise<{role:"tool",tool_call_id:string,content:string}[]>{
+    private async callActions(workSpaceContext:WorkspaceContext,actions:ToolCallAction[],session:AgentSession,responseCompleteHooks: Array<() => Promise<void>>):Promise<{role:"tool",tool_call_id:string,content:string}[]>{
         const results:{role:"tool",tool_call_id:string,content:string}[] = []
         for(const action of actions){
             let content:string = "";
             try{
-                const args = JSON.parse(action.function.arguments)
-                if(action.function.name === "file_imageRead"){
-                    // args.model = session.getModel()
-                }
                 if(session.activeResponse.stopRequest){
                     content = JSON.stringify({
                         success: false,
@@ -40,6 +39,21 @@ class AgentLoop {
                         suggestion:`自然地向用户确认终止原因，询问用户是希望调整当前方案、修改需求，还是不再继续。`
                     })
                 }else{
+                    const args = JSON.parse(action.function.arguments)
+                    if(action.function.name === "file_imageRead"){
+                        // args.model = session.getModel()
+                    }else if(action.function.name === "task_manageScheduledTask"){
+                        args.sessionId = session.sessionId;
+                        args.workspacePath = workSpaceContext.workspacePath;
+                        if(args.action == "runNow"){
+                            const job = taskClient.jobs.get(session.sessionId);
+                            if(job){
+                                responseCompleteHooks.push(async()=>{
+                                    job.trigger()
+                                })
+                            }
+                        }
+                    }
                     let res = await workSpaceContext.toolManager.callToolWithPrefix(action.function.name,args)
                     res = res || {success:false,message:"工具已执行，但未返回结果。"}
                     content = JSON.stringify(res);
@@ -106,6 +120,8 @@ class AgentLoop {
   
 
     async run(agentContext:{ message:UserMessage, workSpaceContext:WorkspaceContext,session:AgentSession } ){
+        // 回复完成后，要执行的钩子函数
+        const responseCompleteHooks: Array<() => Promise<void>> = [];
 
         if(!agentContext.session.activeResponse.isComplete){
             agentContext.session.emit("message",{
@@ -116,6 +132,9 @@ class AgentLoop {
             })
             return;
         }
+
+        // 设置当前任务消息来源
+        agentContext.session.setCurrentMessageSource(agentContext.message.source)
 
         const activeResponse = agentContext.session.activeResponse;
         activeResponse.replyUUID = uuidv4();
@@ -138,14 +157,17 @@ class AgentLoop {
         
         
         const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
-        console.log(systemPrompt)
+        // console.log(systemPrompt)
 
         const theRoundLLMMessages:LLMMessage[] = [];
         // 添加系统提示词
         theRoundLLMMessages.push({role:"system",content:systemPrompt});
 
-        // 添加历史上下文消息
-        theRoundLLMMessages.push(...agentContext.session.getLLMMessages());
+        // 用户任务才添加历史上下文，定时任务不追加历史上下文
+        if(agentContext.session.getCurrentMessageSource() == "user"){
+            // 添加历史上下文消息
+            theRoundLLMMessages.push(...agentContext.session.getLLMMessages());
+        }
 
         // 持久化用户消息
         await agentContext.session.appendUserMessage(agentContext.message);
@@ -364,7 +386,7 @@ class AgentLoop {
                     theRoundLLMMessages.push(actionLLM)
                     await agentContext.session.appendLLMMessage(actionLLM);
 
-                    const actionResults = await this.callActions( agentContext.workSpaceContext, Array.from(toolCalls.values()), agentContext.session);
+                    const actionResults = await this.callActions( agentContext.workSpaceContext, Array.from(toolCalls.values()), agentContext.session,responseCompleteHooks);
                     for(const actionResult of actionResults){
                         //本轮添加工具结果 ， 并持久化 (file会改写)
                         theRoundLLMMessages.push(actionResult)
@@ -393,6 +415,15 @@ class AgentLoop {
                                                          from:"server",
                                                          complete:true
                                                         });
+                    
+                    // 回复完成，执行所有完成后要执行的钩子
+                    for (const hook of responseCompleteHooks) {
+                        try{
+                            await hook()
+                        }catch(e){
+                            console.error(e);
+                        }
+                    }
                 }
 
             }catch(e){

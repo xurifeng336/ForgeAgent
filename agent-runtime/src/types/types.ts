@@ -1,4 +1,6 @@
 
+export type MessageSource = 'user' | 'scheduled'
+
 export type UserMessage= {
     uuid:string,
     content:string,
@@ -6,6 +8,7 @@ export type UserMessage= {
     model:string,
     agentMode:"DISCUSS"|"NORMAL",
     complete:boolean,
+    source?:MessageSource
     attachments?:{name:string,path:string,type:"file"|"directory"}[]
 }
 

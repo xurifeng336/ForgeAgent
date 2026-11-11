@@ -2,6 +2,7 @@ import type FileClient from "../clients/file-client.js";
 import type { McpClient } from "../clients/mcp-client.js";
 import type ShellClient from "../clients/shell-client.js";
 import type { SkillClient } from "../clients/skill-client.js";
+import taskClient from "../clients/task-client.js";
 
 export default class ToolManager{
   
@@ -16,7 +17,10 @@ export default class ToolManager{
         const fileTools = this.fileClient.tools().map(tool=>({...tool,name:"file_"+tool.name}))
         const shellTools = this.shellClient.toolsSchema().map(tool=>({...tool,name:"shell_"+tool.name}));
         const skillTools = this.skillClient.tools().map(tool=>({...tool,name:"skill_"+tool.name}));
-        const allTools = [...tools,...fileTools,...shellTools,...skillTools];
+
+        const taskTools = taskClient.toolsSchema().map(tool=>({...tool,name:"task_"+tool.name}));
+
+        const allTools = [...tools,...fileTools,...shellTools,...skillTools,...taskTools];
         return this.mcpToolsToOpenAITools(allTools)
     }
 
@@ -29,6 +33,8 @@ export default class ToolManager{
             return this.shellClient.runWithName(toolNameWithPrefix.substring("shell_".length),aguments as any);
         }else if(toolNameWithPrefix.startsWith("skill_")){            
             return this.skillClient.runWithName(toolNameWithPrefix.substring("skill_".length),aguments as any);
+        }else if(toolNameWithPrefix.startsWith("task_")){            
+            return taskClient.runWithName(toolNameWithPrefix.substring("task_".length),aguments as any);
         }else{
             return {
                 success: false,

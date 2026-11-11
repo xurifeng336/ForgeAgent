@@ -20,15 +20,21 @@
             <div v-for="session in sessions" :class="session.selected ? 'session_item selected' : 'session_item' " 
                  @contextmenu="onContextMenu($event,session)"
                  style="display: flex;justify-content: space-between;align-items: center;"
+                 :key="session.sessionId"
                  @click="onSessionClick(session.sessionId)">
                 <span v-if="!session.editing"
                       style="white-space: nowrap;
                              overflow: hidden;
                              font-size: 14px;
+                             width: 100%;
                              user-select: none;
                              text-overflow: ellipsis;
                                             ">
                       {{session.sessionTitle}}
+
+                      <div style="font-size: 10px;color: #ababab;" v-if="(session as any).task">
+                        定时任务 | 触发 : {{ (session as any).task.cron }} | {{ (session as any).task.status === "open" ? "运行中" : "已暂停" }}
+                      </div>
                 </span>
                 <n-input v-else v-model:value="session.sessionTitle"
                                 :ref="el => setTitleInputRef(el, session.sessionId)"
@@ -193,20 +199,29 @@ async function listSessions(){
         method:"his_sessions",
         params:{}
     })
-    console.log("sessionList:",sList)
     const sSessionId = localStorage.getItem(props.workspacePath + "_selectedSession") || ""
     sessions.value = sList
     sessions.value.forEach(session=>session.selected = session.sessionId == sSessionId)
 }
 
+let sessionListTimer:any = null;
+
 onMounted(async()=>{
     setTimeout(async()=>{
         await listSessions()
+        // 每隔30秒，拉取一次 sessionList
+        sessionListTimer = setInterval(async() => {
+            await listSessions()
+        }, 1000*30);
     },100)  
 })
 
 onBeforeUnmount(()=>{
-
+    if(sessionListTimer){
+        console.log("清理 sessionList timer ...")
+        clearInterval(sessionListTimer);
+        sessionListTimer = null;
+    }
 })
 
 watch(

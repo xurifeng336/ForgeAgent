@@ -21,6 +21,7 @@ import pathWin from 'node:path/win32'
 import pathPosix from 'node:path/posix'
 import { processManager } from "../utils/process-manager.js";
 import dotenv from 'dotenv'
+import taskClient from "../clients/task-client.js";
 
 // 加载 .env 如果环境变量已存在，dotenv 默认不会覆盖它们。
 dotenv.config();
@@ -63,6 +64,8 @@ export default class AgentRunTime {
     constructor(private readonly options: AgentRunTimeOptions) {
 
     }
+
+   
 
     public async stop(){
       await  processManager.killAll();
@@ -1050,9 +1053,29 @@ export default class AgentRunTime {
                                                   }})
                 }else if(request.method == "his_sessions"){
                    const sessions = await workspaceContext.listSessions();
+                   const tasks = await taskClient.loadTasks()
+                   for (const session of sessions) {
+                      const task = tasks.find(task=>task.sessionId == session.sessionId);
+                      if(task){
+                        task.prompt = "";
+                        task.workspacePath = ""
+                        session.sessionTitle = task.name;
+                        (session as any).task = task;
+                      }
+                   }
                    socket.emit('fetchResponse', {requestId:request.requestId,data:sessions})
                 }else if(request.method == 'session_delete'){
                     const {sessionId} = request.params
+                    const tasks = await taskClient.loadTasks()
+                    const task = tasks.find(task=>task.sessionId == sessionId);
+                    // 删除 session 的时候，要删除 session 绑定的 task
+                    if(task){
+                        await taskClient.manageScheduledTask({
+                            action:"delete",
+                            sessionId,
+                            workspacePath:workspaceContext.workspacePath
+                        })
+                    }
                     // 删除 .agent\datas\sessions 下  {sessionId}.llm.jsonl {sessionId}.user.jsonl {sessionId}.config.json
                     let res = {}
                     if (!sessionId || path.basename(sessionId) !== sessionId) {
@@ -1097,6 +1120,17 @@ export default class AgentRunTime {
 
                 }else if(request.method == "set_session_title"){
                     const {sessionId,newTitle} = request.params
+                    const tasks = await taskClient.loadTasks()
+                    const task = tasks.find(task=>task.sessionId == sessionId);
+                    // 更新sessionTitle 的时候，要更新 session 绑定的 task name
+                    if(task){
+                        await taskClient.manageScheduledTask({
+                            action:"update",
+                            sessionId,
+                            workspacePath:workspaceContext.workspacePath,
+                            name:newTitle
+                        })
+                    }
                     const sucsess = await workspaceContext.setSessionTitle(sessionId,newTitle)
                     socket.emit('fetchResponse', {requestId:request.requestId,data:sucsess})
                 }else if(request.method == "getSpaceInfo"){
@@ -1179,6 +1213,12 @@ export default class AgentRunTime {
             session.addSocket(socket)
 
             socket.on('message', async(message) => {
+                // 先给其他客户端同步这条用户消息，避免多端用户消息不同步的问题
+                session.getSockets().forEach(skt =>{
+                    if(skt.id != socket.id){
+                        skt.emit("message",message);
+                    }
+                })
                 try{
                     await agentLoop.run({message:message,workSpaceContext:workspaceContext, session:session})
                 }catch(e){
@@ -1215,5 +1255,11 @@ export default class AgentRunTime {
             socket.emit("connected", {});
            
         })
+
+        // 启动定时任务 
+        taskClient.start().catch(err => {
+            console.error('TaskScheduler 初始化失败:', err)
+        });
+
     }
 }

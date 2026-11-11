@@ -26,7 +26,6 @@ export default function(){
        const res = await socket.fetch({method:"his_messages",params:{}});
        const uuids = logs.value.map(log=>log.uuid);
        logs.value = [...res?.filter((dt:any)=>!uuids.includes(dt.uuid)), ...logs.value];
-       console.log(logs.value);
     }
 
     async function connectToSocketIO(workspacePath:string, sessionId:string,onConnect?:Function){

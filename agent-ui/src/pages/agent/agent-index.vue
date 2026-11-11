@@ -371,6 +371,7 @@ onMounted(async()=>{
         console.log("从workspace断开连接：",props.workspacePath)
         spaceClient.off("upgrade",handleupgradeRes)
         if(checkUpgradeTimer){
+          console.log("清理 checkUpgrade timer ...")
           clearInterval(checkUpgradeTimer)
           checkUpgradeTimer = null
         }
@@ -392,6 +393,7 @@ onBeforeUnmount(()=>{
     window.removeEventListener('click', handlePreviewClick)
 
     if(checkUpgradeTimer){
+       console.log("清理 checkUpgrade timer ...")
        clearInterval(checkUpgradeTimer)
        checkUpgradeTimer = null
     }

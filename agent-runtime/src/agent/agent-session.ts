@@ -1,10 +1,12 @@
 import type { Socket } from "socket.io"
-import type { UserMessage, LLMMessage } from "../types/types.js"
+import type { UserMessage, LLMMessage, MessageSource } from "../types/types.js"
 import SessionStore from "./session-store.js"
 import type { ToolCallAction } from "./agent-loop.js"
 import path from "node:path"
 import fs from "node:fs/promises"
 import { v4 as uuidv4 } from "uuid"
+
+
 
 export default class AgentSession {
 
@@ -19,6 +21,8 @@ export default class AgentSession {
     private isAgentRunning = false
 
     private model = 'gpt-6-luna';
+
+    private currentMessageSource:MessageSource = "user"
 
     activeResponse = {
         isComplete: true,
@@ -43,6 +47,17 @@ export default class AgentSession {
             workspacePath,
             sessionId
         )
+    }
+
+    public setCurrentMessageSource(source:MessageSource|undefined|null){
+        if(!source){
+            source = "user";
+        }
+        this.currentMessageSource = source;
+    }
+
+    public getCurrentMessageSource():MessageSource{
+        return this.currentMessageSource;
     }
 
     // public setModel(model:string){this.model = model}
@@ -95,6 +110,10 @@ export default class AgentSession {
         return this.sockets.size
     }
 
+    public getSockets(){
+        return Array.from(this.sockets.values());
+    }
+
     public emit(event: string, data:any){
         for (const socket of this.sockets.values()) {
             socket.emit(event, data)
@@ -127,6 +146,9 @@ export default class AgentSession {
      * 添加 LLM 消息
      */
     public async appendLLMMessage(msg: LLMMessage,actions?:ToolCallAction[]): Promise<void> {
+        if(this.currentMessageSource == 'scheduled'){
+            return;
+        }
         const message:LLMMessage = structuredClone(msg);
         if(message.role === "assistant" && message.tool_calls && message.tool_calls.length > 0){
             // 改写 file.write file.edit 等的写入内容

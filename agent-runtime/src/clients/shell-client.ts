@@ -43,6 +43,12 @@ export default class ShellClient {
         return mcpConfigDir;
     }
 
+    public static getRuntimeTasksDirectory(): string {
+        const appData = ShellClient.getRuntimeAppDataDirectory()
+        const mcpConfigDir = path.join(appData, 'tasks')
+        return mcpConfigDir;
+    }
+
     /*
      windows: C:\Users\user\AppData\Roaming\
      mac:     /Users/user/Library/Application Support/

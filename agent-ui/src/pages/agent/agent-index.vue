@@ -339,6 +339,7 @@ async function installLevel2Dependency(){
 
 let checkUpgradeTimer:any = null;
 
+
 onMounted(async()=>{
     console.log("workspacePath--->:",props.workspacePath)
     spaceClient.connect("workspace",{
@@ -379,7 +380,10 @@ onMounted(async()=>{
 
     eventBus.on('chat:paste-image-request', handleChatPastRequest)
 
+    eventBus.on('file:file-preview',onFileSelected);
+
     window.addEventListener('click', handlePreviewClick)
+
 
     await installLevel2Dependency()
 })
@@ -389,6 +393,8 @@ onBeforeUnmount(()=>{
     spaceClient.disconnect()
 
     eventBus.off('chat:paste-image-request', handleChatPastRequest)
+
+    eventBus.off('file:file-preview',onFileSelected);
 
     window.removeEventListener('click', handlePreviewClick)
 

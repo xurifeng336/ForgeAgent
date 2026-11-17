@@ -6,7 +6,6 @@ export type UserMessage= {
     content:string,
     from:"server"|"client",
     model:string,
-    agentMode:"DISCUSS"|"NORMAL",
     complete:boolean,
     source?:MessageSource
     attachments?:{name:string,path:string,type:"file"|"directory"}[]

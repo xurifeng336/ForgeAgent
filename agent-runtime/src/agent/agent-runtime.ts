@@ -1237,7 +1237,6 @@ export default class AgentRunTime {
                                             from:"server",
                                             complete:false,
                                             model:"",
-                                            agentMode:session.getAgentMode()
                                           }
                                         ]
                     }   

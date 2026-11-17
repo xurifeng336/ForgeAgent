@@ -6,6 +6,9 @@ type Events = {
         name: string,
         type: "file" | "directory"
     },
+
+    'file:file-preview': string,
+
     'chat:paste-image-request': string,
     'chat:paste-image-response': {
         path: string,

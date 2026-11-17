@@ -123,7 +123,9 @@ export interface FileResult {
 
     error?: string,
 
-    suggestion?: any
+    suggestion?: any,
+
+    path?:string
 }
 
 function extractNodeText(nodes: OfficeContentNode[]): string[] {
@@ -1035,6 +1037,7 @@ const pptx = new pptxgenjs()
         if(params.content.includes("<content_released>")){
             return {
                 success: false,
+                path:params.path,
                 error: "检测到 <content_released> 占位符，禁止执行。",
                 suggestion:"如果当前任务是修改已有文件，请根据当前对话中的 path 调用 file_read 读取原文件内容，再基于原内容完成修改并重新调用当前工具。如果是新建文件，请重新生成完整的文件内容。不要再次提交占位符。"
             }
@@ -1063,6 +1066,7 @@ const pptx = new pptxgenjs()
 
             return {
                 success: true,
+                path:params.path,
                 content: `文件${params.mode === "append" ? "追加" : "写入"}成功`
             }
 
@@ -1070,6 +1074,7 @@ const pptx = new pptxgenjs()
 
             return {
                 success: false,
+                path:params.path,
                 error: String(e)
             }
         }
@@ -1168,6 +1173,7 @@ const pptx = new pptxgenjs()
         if( params.oldContent.includes("<content_released>") || params.newContent.includes("<content_released>")){
             return {
                 success: false,
+                path:params.path,
                 error: "检测到 <content_released> 占位符，禁止执行。",
                 suggestion:"请根据当前对话中的 path 调用 file_read 读取原文件内容，再基于原内容完成修改并重新调用当前工具。不要再次提交占位符。"
             }
@@ -1178,6 +1184,7 @@ const pptx = new pptxgenjs()
             if (!params.oldContent.trim()) {
                 return {
                     success: false,
+                    path:params.path,
                     error: "oldContent 不能为空"
                 }
             }
@@ -1225,6 +1232,7 @@ const pptx = new pptxgenjs()
             if (startIndex === -1) {
                 return {
                     success: false,
+                    path:params.path,
                     error: "目标内容不存在，文件未修改"
                 }
             }
@@ -1248,12 +1256,14 @@ const pptx = new pptxgenjs()
 
             return {
                 success: true,
+                path:params.path,
                 content: "文件修改成功"
             }
 
         } catch (e) {
             return {
                 success: false,
+                path:params.path,
                 error: String(e)
             }
         }

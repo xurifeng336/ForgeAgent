@@ -1,14 +1,13 @@
 <template>
 
-    <div style="display: flex;margin-bottom: 8px;margin-left: 6px;margin-right: 6px;margin-top: 8px"
+    <div style="display: flex;margin-bottom: 8px;margin-left: 6px;margin-right: 6px;margin-top: 8px;flex-wrap: wrap;gap: 5px;"
          v-if="referedFiles.length > 0">
         <div v-for="file in referedFiles" 
-             @click="removeReferenceFile(file)"
              style="background: #3c3c3c;
                     border-radius: 10px;
                     font-size: small;
-                    padding: 3px 10px;
-                    margin-right: 5px;
+                    padding: 3px 8px;
+                    padding-right: 7px;
                     display: flex;
                     color: #cccccc;
                     cursor: pointer;
@@ -24,7 +23,12 @@
                     <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"></path><path d="M9 17v-5"></path><path d="M12 17v-1"></path><path d="M15 17v-3"></path></g></svg>
                 </n-icon>   
             </span>   
-            <span  style="font-size: small">{{file.name}}</span>
+            <span  style="font-size: small;"
+                   @click="previewReferenceFile(file)">{{file.name}}</span>
+            <n-icon style="margin-left: 7px;padding-left: 5px; border-left: 1.5px solid #6d6d6d;"
+                    @click="removeReferenceFile(file)">
+                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512"><path d="M289.94 256l95-95A24 24 0 0 0 351 127l-95 95l-95-95a24 24 0 0 0-34 34l95 95l-95 95a24 24 0 1 0 34 34l95-95l95 95a24 24 0 0 0 34-34z" fill="currentColor"></path></svg>    
+            </n-icon>
         </div>
     </div>
     <div style="border-top-left-radius: 1rem;border-top-right-radius: 1rem; padding-top: 1rem;background: var(--input-bg);box-shadow: 0 0 1px rgba(0, 0, 0, 0.5)">
@@ -198,6 +202,12 @@
         referedFiles.value = referedFiles.value.filter(f=>f.path != file.path)
     }
 
+    function previewReferenceFile(file: { path: string,name:string,type:string }){
+        if(file.type === 'directory'){
+            return;
+        }
+        eventBus.emit('file:file-preview',file.path)
+    }
     
     const emit = defineEmits(['sendSocket'])
     let userEnter = ref("");

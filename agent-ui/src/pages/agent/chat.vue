@@ -276,6 +276,11 @@ watch(darkTheme,(value)=>{
         background: var(--user-msg-bg);
     }
     .agent_container {
+
+        a {
+            color: #9494ed;
+        }
+
         pre {
             overflow: auto;
             padding-bottom: 0.7rem;

@@ -10,8 +10,6 @@ import type { ChatCompletionCreateParamsStreaming } from "openai/resources";
 import ShellClient from "../clients/shell-client.js";
 import { RESOURCES_DIR } from "../utils/path-utils.js";
 import taskClient from "../clients/task-client.js";
-import { resolve } from "node:dns";
-import { rejects } from "node:assert";
 
 export type ToolCallAction = {
     index?: number
@@ -30,16 +28,24 @@ class AgentLoop {
     private async callActions(workSpaceContext:WorkspaceContext,actions:ToolCallAction[],session:AgentSession,responseCompleteHooks: Array<() => Promise<void>>):Promise<{role:"tool",tool_call_id:string,content:string}[]>{
         const results:{role:"tool",tool_call_id:string,content:string}[] = []
         for(const action of actions){
+            
             let content:string = "";
             try{
                 if(session.activeResponse.stopRequest){
+                    
                     content = JSON.stringify({
                         success: false,
                         error: `用户主动请求终止当前任务，本工具未执行，请停止后续工具调用。`,
                         suggestion:`自然地向用户确认终止原因，询问用户是希望调整当前方案、修改需求，还是不再继续。`
                     })
+
                 }else{
+
                     const args = JSON.parse(action.function.arguments)
+                    if(!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length === 0){
+                        throw new Error("工具调用参数为空或无效，禁止执行。");
+                    }
+                    
                     if(action.function.name === "file_imageRead"){
                         // args.model = session.getModel()
                     }else if(action.function.name === "task_manageScheduledTask"){
@@ -65,7 +71,7 @@ class AgentLoop {
                 })
             }
             results.push({"role":"tool",tool_call_id:action.id||'',content})
-            console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
+            // console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
         }
         return results
     }  
@@ -148,8 +154,6 @@ class AgentLoop {
         
         const modelInfo = await getLLMModelInfo()
         const model = modelInfo?.modelId || "";
-        // const model = agentContext.message.model
-        // agentContext.session.setModel(model);
         if(!agentContext.session.getSessionTitle()){
             agentContext.session.setSessionTitle(agentContext.message.content)
         }
@@ -159,7 +163,7 @@ class AgentLoop {
         const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
         // console.log(systemPrompt)
 
-        const theRoundLLMMessages:LLMMessage[] = [];
+        let theRoundLLMMessages:LLMMessage[] = [];
         // 添加系统提示词
         theRoundLLMMessages.push({role:"system",content:systemPrompt});
 
@@ -177,20 +181,12 @@ class AgentLoop {
         theRoundLLMMessages.push(userLLMMessage);
         await agentContext.session.appendLLMMessage(userLLMMessage);
 
-        // agent mode 切换，告诉模型
-        if(agentContext.message.agentMode != agentContext.session.getAgentMode()){
-            const agentModeChangeMessage:LLMMessage = {role:"user",content:`AgentMode:${agentContext.message.agentMode}。当前 Agent 已切换至 ${agentContext.message.agentMode} 模式。`};
-            theRoundLLMMessages.push(agentModeChangeMessage);
-            await agentContext.session.appendLLMMessage(agentModeChangeMessage);
-        }
-
-        // 设置sessoin AgentMode
-        agentContext.session.setAgentMode(agentContext.message.agentMode)
-        
 
         activeResponse.isComplete = false;
         activeResponse.stopRequest = false;
         activeResponse.completeBuffer = "";
+        // 本轮未被释放的工具调用数 (已执行，未释放)
+        let theRoundUnreleasedToolCount = 0
 
         while(!activeResponse.isComplete){
 
@@ -202,6 +198,7 @@ class AgentLoop {
 
             const toolCalls = new Map<string, ToolCallAction>()
             const tools = await agentContext.workSpaceContext.toolManager.toolsScheme();
+
             try{
                 
                 const request:ChatCompletionCreateParamsStreaming = {
@@ -367,9 +364,8 @@ class AgentLoop {
                                                      from:"server",
                                                      complete:false
                                                     });
-                frontBuffer = ""
 
-                
+                frontBuffer = ""
 
                 if(toolCalls.size > 0){
                     assistantOut.tool_calls = Array.from(toolCalls.values())
@@ -388,6 +384,7 @@ class AgentLoop {
 
                     const actionResults = await this.callActions( agentContext.workSpaceContext, Array.from(toolCalls.values()), agentContext.session,responseCompleteHooks);
                     for(const actionResult of actionResults){
+                        theRoundUnreleasedToolCount++;
                         //本轮添加工具结果 ， 并持久化 (file会改写)
                         theRoundLLMMessages.push(actionResult)
                         await agentContext.session.appendLLMMessage(actionResult,Array.from(toolCalls.values()));
@@ -403,7 +400,6 @@ class AgentLoop {
                     await agentContext.session.appendUserMessage({uuid:activeResponse.replyUUID,
                                                                   content:activeResponse.completeBuffer,
                                                                   model,
-                                                                  agentMode:agentContext.message.agentMode,
                                                                   from:"server",
                                                                   complete:true
                                                                  });
@@ -426,6 +422,26 @@ class AgentLoop {
                     }
                 }
 
+                if(!activeResponse.isComplete){
+                    // 用户提问的本轮未释放工具调用达到阈值的时候，触发一次工具释放操作。(定时任务的暂时不处理)
+                    const maxUnreleasedToolCount = 10;
+                    if(agentContext.session.getCurrentMessageSource() === 'user' && theRoundUnreleasedToolCount > maxUnreleasedToolCount ){
+                        const sysPrompt = theRoundLLMMessages.at(0) as LLMMessage;
+                        theRoundLLMMessages = [sysPrompt];
+                        theRoundLLMMessages.push(...agentContext.session.getLLMMessages());
+                        console.log(`\n本轮 [已执行/未释放] 工具调用数 > ${maxUnreleasedToolCount}，触发 Rumtime 释放本轮工具调用及结果。\n`)
+                        theRoundUnreleasedToolCount = 0;
+                        theRoundLLMMessages.push({
+                            role:"user",
+                            content:`
+- Runtime 已释放部分历史工具调用参数及执行结果。
+- 后续如果需要使用已释放的工具参数或结果，必须先按照对应记录中的恢复说明读取原始内容，恢复成功后才能继续。
+- 禁止根据上下文记忆重新构造已释放的原始参数或结果。
+- 与后续任务无关的释放内容无需恢复。`
+                        })
+                    }
+                }
+
             }catch(e){
 
                 if(toolCallStarted){
@@ -443,7 +459,6 @@ class AgentLoop {
                 await agentContext.session.appendUserMessage({ uuid:activeResponse.replyUUID,
                                                                content:activeResponse.completeBuffer,
                                                                model,
-                                                               agentMode:agentContext.message.agentMode,
                                                                from:"server",
                                                                complete:true
                                                               });
@@ -456,7 +471,7 @@ class AgentLoop {
                 frontBuffer = ""
                 console.log(`\nsession id:${agentContext.session.sessionId} error ------->: ${e} \n`);
             }
-
+           
         }
 
         agentContext.session.setRunning(false)

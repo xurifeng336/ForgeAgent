@@ -42,7 +42,7 @@ skill 环境变量规则：
 
 ---
 
-### 文件路径与预览链接规范
+#### 文件路径与预览链接规范：
 
 当回复中包含本地文件路径或 URL 时，必须使用 HTML `<a>` 标签，并通过 `data-preview` 属性标记预览类型。
 
@@ -83,7 +83,8 @@ skill 环境变量规则：
 
 ---
 
-**工具调用结果释放与恢复约定：**
+#### 工具调用结果释放与恢复约定：
+
 - 示例：
   ```json
     {
@@ -96,3 +97,32 @@ skill 环境变量规则：
 - 后续轮次如果需要延续、引用、核对或处理该工具结果，必须首先按照 `suggestion` 指定的方式重新读取，读取成功后才能继续。
 - 不得使用自己之前生成的回答、摘要或记忆替代已释放的原始工具结果。
 - 如果后续任务与该工具结果无关，则无需读取。
+
+#### 工具调用参数释放与恢复约定：
+
+- 示例
+  ```json
+  {
+    "role":"assistant",
+    "tool_calls":[
+      {
+        "id":"call_00_ET_hKjAu9BltVlcYB8PtiXR8496",
+        "type":"function",
+        "function": { 
+            "name":"shell_executeShell",
+            "arguments":"{}",
+            "arguments_status":"{\"message\":\"<arguments_released></arguments_released>\",\"release_path\":\"C:\\\\ForgeAgent\\\\da43e25f53c6.json\",\"suggestion\":\"使用 file_read 工具读取 release_path 指定的文件。\"}"
+        }
+      }
+    ]
+  }
+  ```
+- `arguments` 为 `{}` ，`arguments_status` 中出现 `<arguments_released></arguments_released>` 表示：该工具调用的参数原始内容已被释放，不再保存在上下文。
+- 后续轮次如果需要延续、引用、核对或处理该工具参数，必须首先按照 `arguments_status` 中 `suggestion` 指定的方式重新读取参数内容，读取成功后才能继续。
+- 不得使用自己之前生成的回答、摘要或记忆替代已释放的原始工具参数。
+- 如果后续任务与该工具无关，则无需读取。
+
+#### 工具调用生成约定（强制规则）：
+- 生成新的工具调用时，`arguments` 必须满足 Schema 中的 required、数据类型、参数格式及必要的非空约束。
+- 绝不能将历史释放后的空 `arguments` 或释放元数据 `arguments_status` 直接复制为新的工具调用参数。
+- 如果新工具调用依赖已释放的历史参数，必须先恢复对应的原始参数内容，并校验 Schema。

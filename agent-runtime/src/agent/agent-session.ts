@@ -32,10 +32,8 @@ export default class AgentSession {
     };
 
     private config: {
-        agentMode: "NORMAL" | "DISCUSS",
         sessionTitle:string|null,
     } = {
-        agentMode: "NORMAL",
         sessionTitle: null
     }
 
@@ -60,9 +58,6 @@ export default class AgentSession {
         return this.currentMessageSource;
     }
 
-    // public setModel(model:string){this.model = model}
-
-    // public getModel():string{ return this.model}
 
     public getSessionTitle():string|null|undefined{
         return this.config.sessionTitle
@@ -82,19 +77,6 @@ export default class AgentSession {
 
     public setRunning(isRunning: boolean){
         this.isAgentRunning = isRunning
-    }
-
-    public getAgentMode(): "NORMAL" | "DISCUSS" {
-        return this.config.agentMode
-    }
-
-    public async setAgentMode(agentMode: "NORMAL" | "DISCUSS") {
-        const needSave = this.config.agentMode !== agentMode
-        this.config.agentMode = agentMode
-
-        if(needSave){
-            await this.sessionStore.saveConfig(this.config)
-        }
     }
 
 
@@ -153,39 +135,31 @@ export default class AgentSession {
         if(message.role === "assistant" && message.tool_calls && message.tool_calls.length > 0){
             // 改写 file.write file.edit 等的写入内容
             for(const tool of message.tool_calls){
-                if(tool.function.name === "file_write") {
-                    const args = JSON.parse(tool.function.arguments);
-                    args.content =  "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_edit"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.oldContent = "<content_released></content_released>"
-                    args.newContent = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_writeDocx"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_writeExcel"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_writePptx"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_renderImage"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
-                }else if(tool.function.name === "file_renderShortVideo"){
-                    const args = JSON.parse(tool.function.arguments);
-                    args.code = "<content_released></content_released>"
-                    tool.function.arguments = JSON.stringify(args);
+                if( tool.function.name === "file_renderShortVideo"||
+                    tool.function.name === "file_renderImage"     ||
+                    tool.function.name === "file_writePptx"       ||
+                    tool.function.name === "file_writeExcel"      ||
+                    tool.function.name === "file_writeDocx"       ||
+                    tool.function.name === "file_edit"            ||
+                    tool.function.name === "file_write"           ||
+                    tool.function.name === "shell_executeShell"
+                ){
+                    const args = tool.function.arguments ;
+                    if (typeof args === "string"  && args.length > 1000) {
+                        const releasePath = path.join(this.workspacePath,".agent","generated", `args_release`, `${uuidv4()}.json`);
+                        await fs.mkdir(path.dirname(releasePath), { recursive: true });
+                        await fs.writeFile(releasePath, args, "utf-8");
+                        tool.function.arguments = JSON.stringify({});
+                        tool.function.arguments_status = JSON.stringify({
+                            "message":"<arguments_released></arguments_released>",
+                            "release_path": releasePath,
+                            "suggestion": "使用 file_read 工具读取 release_path 指定的文件。"
+                        })
+                    }
                 }
             }
         }
-        if(message.role == 'tool' && actions && actions.length > 0){
+        if(message.role === 'tool' && actions && actions.length > 0){
             const toolId = message.tool_call_id;
             const action = actions.find(ac=>ac.id == toolId);
             if(action){

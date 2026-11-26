@@ -33,6 +33,7 @@ const terminal = new Terminal({
 
 // ctlr + c 有内容复制，没内容取消
 terminal.attachCustomKeyEventHandler((event)=>{
+    
     if(event.ctrlKey && event.key === 'c'){
         const selection = terminal.getSelection()
         if(selection){
@@ -42,6 +43,7 @@ terminal.attachCustomKeyEventHandler((event)=>{
     }else if(event.ctrlKey && event.key === 'v'){
         return false
     }
+    
     return true
 })
 

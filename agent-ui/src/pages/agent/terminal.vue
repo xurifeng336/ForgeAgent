@@ -39,6 +39,8 @@ terminal.attachCustomKeyEventHandler((event)=>{
             navigator.clipboard.writeText(selection)
             return false
         }
+    }else if(event.ctrlKey && event.key === 'v'){
+        return false
     }
     return true
 })

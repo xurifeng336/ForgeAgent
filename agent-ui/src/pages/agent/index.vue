@@ -9,7 +9,7 @@
                     align-items: center;">
                     
             <div style="display: flex;align-items: center;">
-                <span class="brand"><span class="brand-logo">F</span><span class="brand-name">Forge</span></span>
+                <span class="brand"><span class="brand-logo">F</span><span class="brand-name">ForgeAgent</span></span>
                 <div style="display: flex;
                             align-items: center;
                             margin-left: 20px;

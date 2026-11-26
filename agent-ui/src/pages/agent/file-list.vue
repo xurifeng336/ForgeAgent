@@ -436,7 +436,7 @@ function onContextMenu(e: MouseEvent, file: FileItem) {
             // },
 
             {
-                label: '在聊天中引用所在文件夹',
+                label: '引用所在文件夹',
                 onClick: () => {
                     referenceFile({...currentIndocator.value,type:"directory"})
                 },
@@ -487,7 +487,7 @@ function onFolderContextMenu(e: MouseEvent) {
                 divided:true
             },
             {
-                label: '在聊天中引用所在文件夹',
+                label: '引用所在文件夹',
                 onClick: () => {
                     referenceFile({...currentIndocator.value,type:"directory"})
                 },

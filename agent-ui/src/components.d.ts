@@ -9,6 +9,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AConfigProvider: typeof import('ant-design-vue/es')['ConfigProvider']
+    AInput: typeof import('ant-design-vue/es')['Input']
     ASpin: typeof import('ant-design-vue/es')['Spin']
     AssitantInput: typeof import('./components/AssitantInput.vue')['default']
     ATag: typeof import('ant-design-vue/es')['Tag']

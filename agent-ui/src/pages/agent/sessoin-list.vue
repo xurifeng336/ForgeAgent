@@ -96,21 +96,28 @@ function onContextMenu(e: MouseEvent, session: Session) {
                     targetSession.value = session
                     const m = modal.create({
                         preset: 'card',
-                        title: '确定删除？',
+                        title: '确定要删除吗 ?',
                         style: {
-                            width: '250px',
+                            width: '270px',
                             background: '#242424',
-                            borderRadius: '8px',
+                            borderRadius: '10px',
+                            boxShadow: 'none',
                         },
                         footer: () =>
-                            h(NButton, { type: 'primary', size: 'small', ghost: true , 
+                            h(NButton, { type: 'primary',
+                                         size: 'small', 
+                                         color:"#4c2f2e",
+                                         round:true, 
+                                         focusable:false,
+                                         style:{
+                                            color:"#f76562"
+                                         },
                                          onClick: async() => {
                                             m.destroy()
-                                            // deleteFile()
                                             await deleteSession(session)
                                          } 
                                        }, 
-                              () => '确认'
+                              () => '确认删除'
                             )
                         }
                     )

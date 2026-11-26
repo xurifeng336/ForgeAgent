@@ -61,16 +61,38 @@
 
     <n-modal
         v-model:show="showCreateDialog"
+        style="box-shadow: none !important;"
         @after-leave="createFileName=''"
     >
-        <div style="background-color: #242424;border-radius: 6px;padding: 8px 10px;">
-            <div style="border-bottom: 1px solid #585858;padding-bottom: 8px;margin-bottom: 8px;">
-                <span>{{ createFileType === 'file'?'创建文件':(createFileType === 'folder'?'创建文件夹':'重命名')}}</span>
+        <div style="background-color: #242424;
+                    border-radius: 10px;
+                    padding: 12px">
+            <div style="
+                        padding-left: 7px;
+                        padding-right:5px;
+                        padding-top:5px;
+                        font-weight: bold;
+                        padding-bottom: 13px;
+                       ">
+                <span>{{ createFileType === 'file'?'新建文件':(createFileType === 'folder'?'新建文件夹':'重命名')}}</span>
             </div>
-            <n-input style="width: 250px;" placeholder="请输入名称" v-model:value="createFileName"></n-input>
-            <div style="margin-top: 20px;display: flex;justify-content: flex-end;padding-bottom:5px">
-                <n-button size="small" ghost type="primary" @click="createOrUpdateFile()">确定</n-button>
-                <n-button size="small" @click="createFileType = ''" style="margin-left: 10px;">取消</n-button>
+            <a-input style="width: 250px;" 
+                     placeholder="请输入名称" 
+                     v-model:value="createFileName"
+                     ></a-input>
+            <div style="margin-top: 18px;display: flex;justify-content: flex-end;padding-bottom:5px">
+               
+                <n-button size="small" 
+                          round
+                          color="#3f3f3f"
+                          @click="createFileType = ''" 
+                          style="color:#ccc">取消</n-button>
+                 <n-button size="small"
+                          round
+                          color="#633989"
+                          type="primary" 
+                          style="margin-left: 10px;color:#ccc"
+                          @click="createOrUpdateFile()">确定</n-button>
             </div>
         </div>
         
@@ -336,17 +358,6 @@ function onContextMenu(e: MouseEvent, file: FileItem) {
                 divided: true
             },
            
-            // {
-            //     label: '刷新',
-            //     icon: h(SvgIcon, {
-            //         svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512"><path d="M400 148l-21.12-24.57A191.43 191.43 0 0 0 240 64C134 64 48 150 48 256s86 192 192 192a192.09 192.09 0 0 0 181.07-128" fill="none" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32"></path><path d="M464 97.42V208a16 16 0 0 1-16 16H337.42c-14.26 0-21.4-17.23-11.32-27.31L436.69 86.1C446.77 76 464 83.16 464 97.42z" fill="currentColor"></path></svg>`
-            //     }) ,
-            //     onClick: async() => {
-            //         await listFiles()
-            //     },
-            //     divided: true
-            // },
-
             {
                 label: '新建文件夹',
                 icon: h(SvgIcon, {
@@ -382,6 +393,7 @@ function onContextMenu(e: MouseEvent, file: FileItem) {
                 }) ,
                 onClick: () => {
                     targetFile.value = file
+                    createFileName.value = file.name
                     createFileType.value = "rename"
                 },
             },
@@ -394,47 +406,34 @@ function onContextMenu(e: MouseEvent, file: FileItem) {
                     targetFile.value = file
                     const m = modal.create({
                         preset: 'card',
-                        title: '确定删除？',
+                        title: '确定要删除吗 ?',
                         style: {
-                            width: '250px',
+                            width: '270px',
                             background: '#242424',
-                            borderRadius: '8px',
+                            borderRadius: '10px',
+                            boxShadow: 'none',
                         },
                         footer: () =>
-                            h(NButton, { type: 'primary', size: 'small', ghost: true , 
+                            h(NButton, { type: 'primary',
+                                         size: 'small', 
+                                         color:"#4c2f2e",
+                                         round:true, 
+                                         focusable:false,
+                                         style:{
+                                            color:"#f76562"
+                                         },
                                          onClick: () => {
                                             m.destroy()
                                             deleteFile()
                                          } 
                                        }, 
-                              () => '确认'
+                              () => '确认删除'
                             )
                         }
                     )
                 },
                 divided:true
             },
-
-            // {
-            //     label: '复制到',
-            //     icon: h(SvgIcon, {
-            //         svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"></path></svg>`
-            //     }) ,
-            //     onClick: () => {
-                   
-            //     },
-            // },
-            // {
-            //     label: '移动到',
-            //     icon: h(SvgIcon, {
-            //         svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6 12v-3h-4v-4h4V8l5 5l-5 5z" fill="currentColor"></path></svg>`
-            //     }) ,
-            //     onClick: () => {
-                   
-            //     },
-            //     divided:true
-            // },
-
             {
                 label: '引用所在文件夹',
                 onClick: () => {
@@ -455,17 +454,6 @@ function onFolderContextMenu(e: MouseEvent) {
         y: e.y,
         theme: 'default dark',
         items: [
-
-            // {
-            //     label: '刷新',
-            //     icon: h(SvgIcon, {
-            //         svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512"><path d="M400 148l-21.12-24.57A191.43 191.43 0 0 0 240 64C134 64 48 150 48 256s86 192 192 192a192.09 192.09 0 0 0 181.07-128" fill="none" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32"></path><path d="M464 97.42V208a16 16 0 0 1-16 16H337.42c-14.26 0-21.4-17.23-11.32-27.31L436.69 86.1C446.77 76 464 83.16 464 97.42z" fill="currentColor"></path></svg>`
-            //     }) ,
-            //     onClick: async() => {
-            //         await listFiles()
-            //     },
-            //     divided: true
-            // },
 
             {
                 label: '新建文件夹',
@@ -674,4 +662,19 @@ onBeforeUnmount(async()=>{
    border-radius: 6px;
 }
 
+
+
+</style>
+
+<style>
+
+.n-card-header{
+    padding-left: 20px !important;
+    padding-right:20px !important;
+}
+
+.n-card__footer{
+    padding-left: 15px !important;
+    padding-right:15px !important;
+}
 </style>

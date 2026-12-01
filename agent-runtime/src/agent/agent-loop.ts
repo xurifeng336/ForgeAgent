@@ -60,7 +60,7 @@ class AgentLoop {
                             }
                         }
                     }
-                    let res = await workSpaceContext.toolManager.callToolWithPrefix(action.function.name,args)
+                    let res = await workSpaceContext.toolManager.callToolWithPrefix(action.function.name,{...args,signal:session.activeResponse.abortController?.signal});
                     res = res || {success:false,message:"工具已执行，但未返回结果。"}
                     content = JSON.stringify(res);
                 }
@@ -71,7 +71,7 @@ class AgentLoop {
                 })
             }
             results.push({"role":"tool",tool_call_id:action.id||'',content})
-            // console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
+            console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
         }
         return results
     }  
@@ -184,6 +184,7 @@ class AgentLoop {
 
         activeResponse.isComplete = false;
         activeResponse.stopRequest = false;
+        activeResponse.abortController = new AbortController();
         activeResponse.completeBuffer = "";
         // 本轮未被释放的工具调用数 (已执行，未释放)
         let theRoundUnreleasedToolCount = 0
@@ -424,7 +425,7 @@ class AgentLoop {
 
                 if(!activeResponse.isComplete){
                     // 用户提问的本轮未释放工具调用达到阈值的时候，触发一次工具释放操作。(定时任务的暂时不处理)
-                    const maxUnreleasedToolCount = 10;
+                    const maxUnreleasedToolCount = 15;
                     if(agentContext.session.getCurrentMessageSource() === 'user' && theRoundUnreleasedToolCount > maxUnreleasedToolCount ){
                         const sysPrompt = theRoundLLMMessages.at(0) as LLMMessage;
                         theRoundLLMMessages = [sysPrompt];

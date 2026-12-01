@@ -1,8 +1,10 @@
 
-import { ChildProcess, execFile } from 'node:child_process'
+import { ChildProcess, execFile,exec } from 'node:child_process'
 import { promisify } from 'node:util'
 import os from 'node:os'
 
+
+const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile)
 
 class ProcessManager {
@@ -53,23 +55,92 @@ class ProcessManager {
   // 终止进程树
   async kill(pid: number) {
     if (os.platform() === 'win32') {
-      try {
-        await execFileAsync('taskkill', [
-          '/PID', String(pid),
-          '/T',
-          '/F'
-        ], {
-          windowsHide: true,
-          timeout: 10000
-        })
-      } catch {
-        // 进程可能已经退出
-      }
+        try {
+            await execFileAsync('taskkill', [
+              '/PID', String(pid),
+              '/T',
+              '/F'
+            ], {
+              windowsHide: true,
+              timeout: 10000
+            })
+            console.log(`Successfully killed process tree with PID ${pid} on Windows.`)
+        } catch(error) {
+            // 进程可能已经退出
+            console.error(`Failed to kill process tree with PID ${pid} on Windows:`, error)
+        }
     } else {
-      try {
-        process.kill(pid, 'SIGTERM')
-      } catch {}
+        try {
+            const childPids = await this.getUnixProcessTree(pid);
+            // 先杀子进程，再杀父进程
+            for (const childPid of childPids) {
+                try {
+                    process.kill(childPid, 'SIGTERM');
+                } catch {
+                    // 进程可能已经退出
+                }
+            }
+            if (childPids.length > 0) {
+                console.log(`Successfully killed child processes of PID ${pid} on unix:`, childPids.join(','));
+            }
+        } catch (error) {
+            console.error(`Failed to get Unix process tree for PID ${pid}:`, error);
+        } finally {
+            // 无论进程树查询是否成功，都尝试终止主进程
+            try {
+                process.kill(pid, 'SIGTERM');
+                console.log(`Successfully killed process of PID ${pid} on unix.`)
+            } catch {
+                // 进程可能已经退出
+            }
+        }
     }
+  }
+
+  // 获取 Unix 进程树
+  private async getUnixProcessTree(pid: number): Promise<number[]> {
+      const { stdout } = await execAsync('ps -eo pid,ppid');
+
+      const children = new Map<number, number[]>();
+
+      for (const line of stdout.trim().split('\n').slice(1)) {
+          const [childPid, parentPid] = line.trim().split(/\s+/).map(Number);
+
+          if (childPid === undefined ||
+              parentPid === undefined ||
+              !Number.isInteger(childPid) ||
+              !Number.isInteger(parentPid)) {
+              continue;
+          }
+
+          if (!children.has(parentPid)) {
+              children.set(parentPid, []);
+          }
+
+          children.get(parentPid)!.push(childPid);
+      }
+
+      const result: number[] = [];
+      const visited = new Set<number>();
+
+      // 深度优先遍历，确保子进程排在父进程前面
+      const traverse = (parentPid: number) => {
+          for (const childPid of children.get(parentPid) ?? []) {
+              if (visited.has(childPid)) {
+                  continue;
+              }
+
+              visited.add(childPid);
+
+              traverse(childPid);
+
+              result.push(childPid);
+          }
+      };
+
+      traverse(pid);
+
+      return result;
   }
 
   // 终止所有受管理进程

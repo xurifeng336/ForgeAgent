@@ -1243,6 +1243,7 @@ export default class AgentRunTime {
                     socket.emit('fetchResponse', {requestId:request.requestId,data:userMessages})
                 }else if (request.method === "stop_request"){
                     session.activeResponse.stopRequest = true;
+                    session.activeResponse.abortController?.abort();
                 }
             })
 

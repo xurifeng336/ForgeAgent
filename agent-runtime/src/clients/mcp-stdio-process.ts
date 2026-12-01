@@ -64,8 +64,8 @@ export default class McpStdioProcess {
                this.command
             ],
             {
-                env,
-                stdio: ["pipe", "pipe", "pipe"]
+               env,
+               stdio: ["pipe", "pipe", "pipe"]
             }
         )
 

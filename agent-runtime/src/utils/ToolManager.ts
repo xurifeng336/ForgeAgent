@@ -3,6 +3,7 @@ import type { McpClient } from "../clients/mcp-client.js";
 import type ShellClient from "../clients/shell-client.js";
 import type { SkillClient } from "../clients/skill-client.js";
 import taskClient from "../clients/task-client.js";
+import { processManager } from "./process-manager.js";
 
 export default class ToolManager{
   
@@ -25,22 +26,71 @@ export default class ToolManager{
     }
 
     public async callToolWithPrefix(toolNameWithPrefix:string,aguments:object){
+        const cancelledResult = JSON.stringify({
+            success: false,
+            error: `用户主动请求终止当前任务，本工具未执行，请停止后续工具调用。`,
+            suggestion: `自然地向用户确认终止原因，询问用户是希望调整当前方案、修改需求，还是不再继续。`
+        });
+
+        const abortSignal: globalThis.AbortSignal | undefined = (aguments as any)?.signal;
+
+        // 已取消，直接拦截
+        if (abortSignal?.aborted) {
+            return cancelledResult;
+        }
+
         if(toolNameWithPrefix.startsWith("mcp_")){            
-            return this.mcpClient.callToolWithPrefix(toolNameWithPrefix.substring("mcp_".length),aguments);
+            return await this.mcpClient.callToolWithPrefix(toolNameWithPrefix.substring("mcp_".length),aguments);
         }else if(toolNameWithPrefix.startsWith("file_")){            
-            return this.fileClient.runWithName(toolNameWithPrefix.substring("file_".length),aguments);
-        }else if(toolNameWithPrefix.startsWith("shell_")){            
-            return this.shellClient.runWithName(toolNameWithPrefix.substring("shell_".length),aguments as any);
+            return await this.fileClient.runWithName(toolNameWithPrefix.substring("file_".length),aguments);
+        }else if(toolNameWithPrefix.startsWith("shell_")){   
+            const _aguments = aguments as any;
+            let shellPid: number | undefined;
+            let onAbort: (() => void) | undefined;
+            const cancelPromise = new Promise(resolve => {
+                if (!abortSignal) return;
+                onAbort = () => {
+                    // 终止 Shell 进程
+                    if (shellPid) {
+                        processManager.kill(shellPid);
+                    }
+                    resolve(cancelledResult);
+                };
+                abortSignal.addEventListener('abort', onAbort, { once: true });
+            });
+            // 获取 Shell PID
+            if (abortSignal) {
+                _aguments.onProcess = (pid: number | undefined) => {
+                    shellPid = pid;
+                    // 如果用户已经取消，立即终止刚启动的进程
+                    if (abortSignal?.aborted && shellPid) {
+                        processManager.kill(shellPid);
+                    }
+                };
+            }
+            const promise = this.shellClient.runWithName(
+                toolNameWithPrefix.substring("shell_".length),
+                _aguments
+            );
+            try {
+                if (!abortSignal) return await promise;
+                return await Promise.race([promise, cancelPromise]);
+            } finally {
+                if (onAbort) {
+                    abortSignal?.removeEventListener('abort', onAbort);
+                }
+            }
         }else if(toolNameWithPrefix.startsWith("skill_")){            
-            return this.skillClient.runWithName(toolNameWithPrefix.substring("skill_".length),aguments as any);
+            return await this.skillClient.runWithName(toolNameWithPrefix.substring("skill_".length),aguments as any);
         }else if(toolNameWithPrefix.startsWith("task_")){            
-            return taskClient.runWithName(toolNameWithPrefix.substring("task_".length),aguments as any);
+            return await taskClient.runWithName(toolNameWithPrefix.substring("task_".length),aguments as any);
         }else{
             return {
                 success: false,
                 error: `不支持的工具名称：${toolNameWithPrefix}，请检查工具名称并重试。`,
             }
         }
+
     }
 
     private mcpToolsToOpenAITools(tools: any[]) {

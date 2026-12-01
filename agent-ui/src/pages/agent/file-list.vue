@@ -79,6 +79,7 @@
             <a-input style="width: 250px;" 
                      placeholder="请输入名称" 
                      v-model:value="createFileName"
+                     @keyup.enter="createOrUpdateFile()"
                      ></a-input>
             <div style="margin-top: 18px;display: flex;justify-content: flex-end;padding-bottom:5px">
                

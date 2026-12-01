@@ -36,7 +36,7 @@
                         定时任务 | 触发 : {{ (session as any).task.cron }} | {{ (session as any).task.status === "open" ? "运行中" : "已暂停" }}
                       </div>
                 </span>
-                <n-input v-else v-model:value="session.sessionTitle"
+                <a-input v-else v-model:value="session.sessionTitle"
                                 :ref="el => setTitleInputRef(el, session.sessionId)"
                                 size="small"
                                 @blur="updateSessionTitle(session.sessionId,session.sessionTitle)"

@@ -20,15 +20,14 @@ export default class AgentSession {
 
     private isAgentRunning = false
 
-    private model = 'gpt-6-luna';
-
     private currentMessageSource:MessageSource = "user"
 
     activeResponse = {
         isComplete: true,
         completeBuffer: "",
         replyUUID: "",
-        stopRequest:false
+        stopRequest:false,
+        abortController: undefined as AbortController|undefined
     };
 
     private config: {

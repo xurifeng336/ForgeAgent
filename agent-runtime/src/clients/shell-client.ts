@@ -1,4 +1,4 @@
-import { exec } from "node:child_process"
+import { exec, type ExecOptions } from "node:child_process"
 import { promisify } from "node:util"
 import { getShellEnvironment, type ShellEnvironment } from "./shell-environment.js"
 import path from "node:path"
@@ -222,11 +222,13 @@ export default class ShellClient {
         )
     }
 
-    public async runWithName(name: string,aguments:{command: string}): Promise<ShellResult>{
-        return await this.executeShell(aguments.command)
+    public async runWithName(name: string,aguments:{command: string,
+                                                    onProcess?: (pid: number | undefined) => void}
+                            ): Promise<ShellResult>{
+        return await this.executeShell(aguments.command,300,aguments.onProcess)
     }
 
-    public async executeShell(command: string, timeout: number = 300): Promise<ShellResult> {
+    public async executeShell(command: string, timeout: number = 300,onProcess?:(pid:number|undefined)=>void): Promise<ShellResult> {
 
         let actualCommand = command
         if (this.shellEnvironment.shellName === "PowerShell") {
@@ -270,30 +272,34 @@ ${command}
 
         try {
             
-            const promise = execAsync(actualCommand, {
-                cwd: this.workspacePath,
-                shell: this.shellEnvironment.shell,
-                env, // 注入环境变量
-                // timeout 单位：秒
-                timeout: timeout * 1000,
-                // 最大输出 10MB
-                maxBuffer: 10 * 1024 * 1024
-            })
+            const promise = execAsync(
+                actualCommand,
+                {
+                    cwd: this.workspacePath,
+                    shell: this.shellEnvironment.shell,
+                    env, // 注入环境变量
+                    // timeout 单位：秒
+                    timeout: timeout * 1000,
+                    // 最大输出 10MB
+                    maxBuffer: 10 * 1024 * 1024,
+                }
+            )
 
 
             processManager.register(promise.child)
-
+            onProcess?.(promise.child.pid)
+            
             const result = await promise
 
             return {
                 success: true,
                 returncode: 0,
-                stdout: result.stdout,
-                stderr: result.stderr
+                stdout: result.stdout.toString(),
+                stderr: result.stderr.toString()
             }
 
         } catch (error: any) {
-            console.log("shell error:", error)
+            // console.log("shell error:", error)
             return {
                 success: false,
                 returncode:

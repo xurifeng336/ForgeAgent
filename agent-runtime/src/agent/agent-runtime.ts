@@ -56,13 +56,14 @@ export interface AgentRunTimeOptions {
 
 let httpBaseUrl = process.env.HTTP_BASE_URL
 
+export const AgentRunMode: "client" | "server" = process.env.AgentRunMode as ("client" | "server") || "client"
+
 export default class AgentRunTime {
 
     private workspaces: Map<string, WorkspaceContext> = new Map<string, WorkspaceContext>()
     private io: Server | null = null
     
     constructor(private readonly options: AgentRunTimeOptions) {
-
     }
 
    

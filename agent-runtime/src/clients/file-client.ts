@@ -253,71 +253,71 @@ export default class FileClient {
     public tools(){
         return [
             {
-                "name": "read",
-                "description": "读取并解析指定文件的内容。用于查看、分析、总结或确认文件内容。需要 读取/重新读取 文件内容时，必须优先使用 file.read，不要使用 shell、Python 或其他命令自行读取文件。除普通文本和代码文件外，file.read 也负责处理常见文档格式，包括 Word（.doc、.docx）、Excel（.xls、.xlsx）、PowerPoint（.ppt、.pptx）以及其他支持的文档格式，工具会自动解析或转换文档内容后返回。需要读取文档内容时也必须使用 file.read，不要通过 shell 解压、解析 XML 或使用 Python 自行提取文档内容。图片不使用此工具，需要理解或识别图片内容时使用 file.imageRead。",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "path": {
-                            "type": "string",
-                            "description": "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
+                name: "read",
+                description: "读取并解析指定文件的内容。用于查看、分析、总结或确认文件内容。需要 读取/重新读取 文件内容时，必须优先使用 file.read，不要使用 shell、Python 或其他命令自行读取文件。除普通文本和代码文件外，file.read 也负责处理常见文档格式，包括 Word（.doc、.docx）、Excel（.xls、.xlsx）、PowerPoint（.ppt、.pptx）以及其他支持的文档格式，工具会自动解析或转换文档内容后返回。需要读取文档内容时也必须使用 file.read，不要通过 shell 解压、解析 XML 或使用 Python 自行提取文档内容。图片不使用此工具，需要理解或识别图片内容时使用 file.imageRead。",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        path: {
+                            type: "string",
+                            description: "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
                         }
                     },
-                    "required": [
+                    required: [
                         "path"
                     ]
                 }
             },
             {
-                "name": "write",
-                "description": "写入文本文件。文件不存在时会创建文件；mode 为 overwrite 时覆盖现有文件，mode 为 append 时追加到文件末尾。用于创建新文件或完整写入文件内容。需要写入文件内容时，必须使用 file.write，不要通过 shell 创建或写入文件。",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "path": {
-                            "type": "string",
-                            "description": "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
+                name: "write",
+                description: "写入文本文件。文件不存在时会创建文件；mode 为 overwrite 时覆盖现有文件，mode 为 append 时追加到文件末尾。用于创建新文件或完整写入文件内容。需要写入文件内容时，必须使用 file.write，不要通过 shell 创建或写入文件。",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        path: {
+                            type: "string",
+                            description: "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
                         },
-                        "content": {
-                            "type": "string",
-                            "description": "要写入文件的完整文本内容。"
+                        content: {
+                            type: "string",
+                            description: "要写入文件的完整文本内容。"
                         },
-                        "mode": {
-                            "type": "string",
-                            "enum": [
+                        mode: {
+                            type: "string",
+                            enum: [
                                 "overwrite",
                                 "append"
                             ],
-                            "default": "overwrite",
-                            "description": "写入模式。overwrite：覆盖整个文件；append：追加到文件末尾。"
+                            default: "overwrite",
+                            description: "写入模式。overwrite：覆盖整个文件；append：追加到文件末尾。"
                         }
                     },
-                    "required": [
+                    required: [
                         "path",
                         "content"
                     ]
                 }
             },
             {
-                "name": "edit",
-                "description": "修改现有文本文件中的指定内容。使用 oldContent 精确定位需要修改的内容，并使用 newContent 替换它。默认只替换第一次匹配的内容。如果需要修改已有文件中的代码或文本，应优先使用此工具，而不是通过 shell 执行字符串替换命令。",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "path": {
-                            "type": "string",
-                            "description": "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
+                name: "edit",
+                description: "修改现有文本文件中的指定内容。使用 oldContent 精确定位需要修改的内容，并使用 newContent 替换它。默认只替换第一次匹配的内容。如果需要修改已有文件中的代码或文本，应优先使用此工具，而不是通过 shell 执行字符串替换命令。",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        path: {
+                            type: "string",
+                            description: "文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。"
                         },
-                        "oldContent": {
-                            "type": "string",
-                            "description": "需要被替换的原始文本，必须与文件中的内容完全一致。"
+                        oldContent: {
+                            type: "string",
+                            description: "需要被替换的原始文本，必须与文件中的内容完全一致。"
                         },
-                        "newContent": {
-                            "type": "string",
-                            "description": "用于替换 oldContent 的新文本。"
+                        newContent: {
+                            type: "string",
+                            description: "用于替换 oldContent 的新文本。"
                         }
                     },
-                    "required": [
+                    required: [
                         "path",
                         "oldContent",
                         "newContent"
@@ -325,18 +325,24 @@ export default class FileClient {
                 }
             },
             {
-                'name': 'imageRead',
-                'description': '读取并理解工作区中的图片。该工具会调用视觉模型对图片进行一次完整分析，并返回图片中的文字、代码、日志、表格、图表、界面状态、重要视觉信息以及其他对后续任务有用的内容。当需要查看、理解或提取图片内容时使用此工具。',
-                'inputSchema': {
-                    'type': 'object',
-                    'properties': {
-                        'path': {
-                            'type': 'string',
-                            'description': '图片文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。'
+                name: 'imageRead',
+                description: '批量读取并理解工作区中的图片。该工具会调用视觉模型对图片进行一次完整分析，并返回图片中的文字、代码、日志、表格、图表、界面状态、重要视觉信息以及其他对后续任务有用的内容。当需要查看、理解或提取图片内容时使用此工具。',
+                inputSchema: {
+                    type: 'object',
+                    properties: {
+                        paths: {
+                            type: 'array',
+                            items: {
+                                type: 'string',
+                                description: '图片文件的完整绝对路径。必须使用绝对路径，不要使用相对路径。'
+                            },
+                            minItems: 1,
+                            maxItems: 10,
+                            description: '需要读取的图片文件绝对路径数组。'
                         }
                     },
-                    'required': [
-                        'path'
+                    required: [
+                        'paths'
                     ],
                 }
             },
@@ -348,38 +354,70 @@ export default class FileClient {
  - fs（node:fs/promises 文件系统模块）。
  - path（node:path 路径处理模块）。
 禁止重复 import 或 require docx/fs/path。
-代码运行在异步函数内部，支持 await。只输出可执行的 JavaScript 源码，不要使用 Markdown 代码围栏。`,
+代码运行在异步函数内部，支持 await。
+
+参数使用规则：
+ - 首次创建文档时，传入 code，Runtime 会自动保存源码并执行，返回 codePath。
+ - 后续修改文档时，可通过 file_edit 修改 codePath 对应的源码文件，最后传入 codePath 重新执行。
+ - code 和 codePath 必须二选一，不能同时提供。
+`,
                 parameters: {
                     type: "object",
                     properties: {
                         code: {
                             type: "string",
-                            description: "创建并生成 DOCX 文档的 JavaScript 源码。"
+                            description: "创建并生成 DOCX 文档的 JavaScript 源码。不要使用 Markdown 代码围栏。"
+                        },
+                        codePath: {
+                            type: "string",
+                            description: "已有 JavaScript 源码文件路径。用于重新执行。"
                         }
                     },
-                    required: ["code"],
+                    required: [],
                     additionalProperties: false
                 }
             },
             {
-                "name": "writeExcel",
-                "description": "使用 ExcelJS 通过 JavaScript 代码创建并写入 Excel 文件。Runtime 已注入 ExcelJS，无需 import 或 require。你可以自由设计工作簿、工作表、数据、公式、样式、单元格格式、合并单元格、冻结窗格、条件格式、数据验证等。请生成完整可执行的 JavaScript 代码，并最终使用 workbook.xlsx.writeFile() 将文件保存到工作区。不要假设固定的表格结构或样式。代码执行失败时，Runtime 会返回错误信息，请根据错误自行修正代码。",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "code": {
-                            "type": "string",
-                            "description": "完整的 ExcelJS JavaScript 代码。Runtime 会注入名为 ExcelJS 的模块，因此无需 import 或 require。代码应创建 Workbook，并最终调用 workbook.xlsx.writeFile() 将生成的 Excel 文件保存到工作区。"
+                name: "writeExcel",
+                description: `
+使用 ExcelJS 通过 JavaScript 代码创建并写入 Excel 文件。
+Runtime 已注入 ExcelJS，无需 import 或 require。
+你可以自由设计工作簿、工作表、数据、公式、样式、单元格格式、合并单元格、冻结窗格、条件格式、数据验证等。
+请生成完整可执行的 JavaScript 代码，并最终使用 workbook.xlsx.writeFile() 将文件保存到工作区。
+不要假设固定的表格结构或样式。代码执行失败时，Runtime 会返回错误信息，请根据错误自行修正代码。
+
+参数使用规则：
+ - 首次创建文档时，传入 code，Runtime 会自动保存源码并执行，返回 codePath。
+ - 后续修改文档时，可通过 file_edit 修改 codePath 对应的源码文件，最后传入 codePath 重新执行。
+ - code 和 codePath 必须二选一，不能同时提供。
+`,
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        code: {
+                            type: "string",
+                            description: "完整的 ExcelJS JavaScript 代码。Runtime 会注入名为 ExcelJS 的模块，因此无需 import 或 require。代码应创建 Workbook，并最终调用 workbook.xlsx.writeFile() 将生成的 Excel 文件保存到工作区。"
+                        },
+                        codePath: {
+                            type: "string",
+                            description: "已有 JavaScript 源码文件路径。用于重新执行。"
                         }
                     },
-                    "required": [
-                        "code"
-                    ],
+                    required: [],
                 }
             },
             {
                 name: 'writePptx',
-                description: '执行 JavaScript 代码生成 PowerPoint（PPTX）文件。Runtime 已提供 pptxgenjs，可直接使用 new pptxgenjs() 创建演示文稿。模型应根据任务自行设计幻灯片的布局、样式和内容。',
+                description: `
+执行 JavaScript 代码生成 PowerPoint（PPTX）文件。Runtime 已提供 pptxgenjs，可直接使用 new pptxgenjs() 创建演示文稿。
+模型应根据任务自行设计幻灯片的布局、样式和内容。
+
+参数使用规则：
+ - 首次创建文档时，传入 code，Runtime 会自动保存源码并执行，返回 codePath。
+ - 后续修改文档时，可通过 file_edit 修改 codePath 对应的源码文件，最后传入 codePath 重新执行。
+ - code 和 codePath 必须二选一，不能同时提供。
+
+`,
                 inputSchema: {
                     type: 'object',
                     properties: {
@@ -409,25 +447,34 @@ const pptx = new pptxgenjs()
 - 代码必须是完整的 JavaScript，可直接执行。
 - 如果代码执行失败，错误信息会返回给 Agent，Agent 可以根据错误修改代码后重新执行。
                             `.trim()
+                        },
+                        codePath: {
+                            type: "string",
+                            description: "已有 JavaScript 源码文件路径。用于重新执行。"
                         }
                     },
-                    required: ['code']
+                    required: []
                 }
             },
             {
                 name: 'renderImage',
                 description: `
-               根据用户需求生成或设计图片，适用于海报、封面、宣传图、配图、Logo 等视觉内容的创作。
-               
-               使用方式：
-               - 使用 Satori 将结构化 UI 元素渲染为 SVG，再通过 Resvg 转换为 PNG 图片并保存到本地文件。
-               - Satori 负责布局、文字和样式渲染，Resvg 负责 SVG 栅格化。
-               - 运行环境已注入 satori（Satori 函数）、Resvg（渲染器类）、fontData（Noto Sans CJK 中文字体 Buffer）和 fs（node:fs/promises 文件系统模块），无需 import 或 require。
-               - code 为可直接执行的 JavaScript 异步代码片段，支持 await。使用 {type, props} 结构构建元素，通过 satori(element, {width, height, fonts}) 生成 SVG，再用 new Resvg(svg).render().asPng() 生成 PNG，最后通过 await fs.writeFile(绝对路径, png) 保存文件，并 return 图片的绝对路径。
-               
-               注意：
-               - 运行环境已支持中文，不要额外检查字体文件。
-               - 应优先通过本工具生成完整的最终图片，不要使用 Shell 或 ImageMagick 替代图片生成与合成流程。
+根据用户需求生成或设计图片，适用于海报、封面、宣传图、配图、Logo 等视觉内容的创作。
+
+使用方式：
+ - 使用 Satori 将结构化 UI 元素渲染为 SVG，再通过 Resvg 转换为 PNG 图片并保存到本地文件。
+ - Satori 负责布局、文字和样式渲染，Resvg 负责 SVG 栅格化。
+ - 运行环境已注入 satori（Satori 函数）、Resvg（渲染器类）、fontData（Noto Sans CJK 中文字体 Buffer）和 fs（node:fs/promises 文件系统模块），无需 import 或 require。
+ - code 为可直接执行的 JavaScript 异步代码片段，支持 await。使用 {type, props} 结构构建元素，通过 satori(element, {width, height, fonts}) 生成 SVG，再用 new Resvg(svg).render().asPng() 生成 PNG，最后通过 await fs.writeFile(绝对路径, png) 保存文件，并 return 图片的绝对路径。
+
+参数使用规则：
+ - 首次创建时，传入 code，Runtime 会自动保存源码并执行，返回 codePath。
+ - 后续修改时，可通过 file_edit 修改 codePath 对应的源码文件，最后传入 codePath 重新执行。
+ - code 和 codePath 必须二选一，不能同时提供。
+
+注意：
+- 运行环境已支持中文，不要额外检查字体文件。
+- 应优先通过本工具生成完整的最终图片，不要使用 Shell 或 ImageMagick 替代图片生成与合成流程。
                `,
                 parameters: {
                     type: 'object',
@@ -435,47 +482,58 @@ const pptx = new pptxgenjs()
                         code: {
                             type: 'string',
                             description: '可直接执行的 JavaScript 代码，使用已注入变量完成图片生成和保存，末尾 return 输出文件的绝对路径。'
+                        },
+                        codePath: {
+                            type: "string",
+                            description: "已有 JavaScript 源码文件路径。用于重新执行。"
                         }
                     },
-                    required: ['code'],
+                    required: [],
                     additionalProperties: false
                 }
             },
             {
                 name: 'renderShortVideo',
                 description: `
-            生成短视频动画项目，使用 React + Remotion 编写视频内容，并生成可预览的项目源码。
+生成短视频动画项目，使用 React + Remotion 编写视频内容，并生成可预览的项目源码。
 
-            适用场景：
-            - 制作产品宣传视频、科技感动画、数据可视化、生日祝福 等短视频。
-            - 根据用户提供的图片、视频、音频素材制作短视频。
-            - 将文案、故事、介绍内容制作成带动画效果的视频。
+适用场景：
+- 制作产品宣传视频、科技感动画、数据可视化、生日祝福 等短视频。
+- 根据用户提供的图片、视频、音频素材制作短视频。
+- 将文案、故事、介绍内容制作成带动画效果的视频。
 
-            参数说明：
-            - projectPath：用户指定的视频项目输出目录。Runtime 会在该目录下自动创建 remotion 子目录。
-            - refferResource：需要使用的本地素材绝对路径数组。Runtime 会将素材复制到 remotion/public 目录，素材文件名保持不变；如果存在同名文件，后复制的文件会覆盖之前的文件。
-            - code：完整的 Promo.tsx React 组件源码，使用 Remotion API 实现动画效果。
-                Promo.tsx 必须导出 videoConfig，包含视频时长、帧率和画面尺寸，格式如下：
-                export const videoConfig = {
-                    durationInFrames: 450,
-                    fps: 30,
-                    width: 1920,
-                    height: 1080,
-                }
-                durationInFrames：视频总帧数。
-                fps：视频帧率。
-                width、height：视频画面宽度和高度。
+参数说明：
+- projectPath：用户指定的视频项目输出目录。Runtime 会在该目录下自动创建 remotion 子目录。
+- refferResource：需要使用的本地素材绝对路径数组。Runtime 会将素材复制到 remotion/public 目录，素材文件名保持不变；如果存在同名文件，后复制的文件会覆盖之前的文件。
+- code：完整的 React TSX 组件源码，使用 Remotion API 实现动画效果。
+   - 必须默认导出名为 Promo 的 React 函数组件，使用以下形式：
+      export default function Promo() { ... }
+   - 必须命名导出 videoConfig 用于定义视频参数，格式如下：
+      export const videoConfig = {
+         durationInFrames: 450,
+         fps: 30,
+         width: 1920,
+         height: 1080,
+      }
+      durationInFrames：视频总帧数。
+      fps：视频帧率。
+      width、height：视频画面宽度和高度。
+- codePath：已有 React TSX 源码文件路径。用于重新执行。
 
-            要求：
-            - 使用 React 函数组件，并默认导出组件。
-            - 引用 public 目录中的素材时，使用素材文件相对路径，禁止使用 Remotion 的 staticFile() 函数。例如 <img src="./product.png" />
-            - 生成完整可运行的组件源码，不要输出 Markdown 代码围栏。
-            - 默认按照 1920x1080、30 FPS 视频设计。
-            - 完成后，直接向用户提供 Runtime 返回的预览 HTML 文件 。
-              - 不要自己拼接预览地址。
-              - 让用户自行验收效果。不要主动调用无头浏览器、截图工具或其他工具进行视觉检查或截图验证。
-            - 不要主动导出视频，视频导出应该由 Runtime 完成。用户要求生成视频时，应当理解为生成视频源码的任务，而不是直接生成最终导出的视频文件。
-            - 当修改已有视频源码时，必须遵循： 修改完成后，必须 file.read 拿到最新的 Promo.tsx 源码，重新调用 file.renderShortVideo，以触发 Runtime 重新构建并生成最新预览。file.renderShortVideo 的 code 参数必须传入最新的完整 Promo.tsx 源码，不得传入代码片段、diff 或仅修改的部分。
+参数使用规则：
+ - 首次创建时，传入 code，Runtime 会自动保存源码并执行，返回 codePath。
+ - 后续修改时，通过 file_edit 修改 codePath 对应的源码文件，最后传入 codePath 重新执行，不要使用 code 参数。
+ - code 和 codePath 必须二选一，不能同时提供。
+ - projectPath 和 refferResource 必须始终传入，不能省略。
+
+要求：
+- 引用 public 目录中的素材时，使用素材文件相对路径，禁止使用 Remotion 的 staticFile() 函数。例如 <img src="./product.png" />
+- 默认按照 1920x1080、30 FPS 视频设计。
+- 完成后，直接向用户提供 Runtime 返回的预览 HTML 文件 。
+    - 不要自己拼接预览地址。
+    - 让用户自行验收效果。不要主动调用无头浏览器、截图工具或其他工具进行视觉检查或截图验证。
+- 不要主动导出视频，视频导出应该由 Runtime 完成。用户要求生成视频时，应当理解为生成视频源码的任务，而不是直接生成最终导出的视频文件。
+- 当修改已有视频源码时，必须重新调用 file.renderShortVideo，以触发 Runtime 重新构建并生成最新预览。
             `.trim(),
                 parameters: {
                     type: 'object',
@@ -493,13 +551,16 @@ const pptx = new pptxgenjs()
                         },
                         code: {
                             type: 'string',
-                            description: '完整的 Promo.tsx React 组件源码，必须默认导出组件，不要包含 Markdown 代码围栏。'
+                            description: '完整的 React TSX 组件源码。不要包含 Markdown 代码围栏。'
+                        },
+                        codePath: {
+                            type: "string",
+                            description: "已有 React TSX 源码文件路径。用于重新执行。"
                         }
                     },
                     required: [
                         'projectPath',
                         'refferResource',
-                        'code'
                     ]
                 }
             },
@@ -514,7 +575,51 @@ const pptx = new pptxgenjs()
         }else if(name === "edit"){
             return await this.edit(aguments)
         }else if(name === "imageRead"){
-            return this.modelProcessorClient.imageRead(aguments);
+            const { paths } = aguments;
+            if(!Array.isArray(paths) || paths.length === 0){
+                return {
+                    success: false,
+                    error: "请传入 paths 参数，指定要读取的图片文件路径数组。"
+                }
+            }
+
+            if(paths.length > 10){
+                return {
+                    success: false,
+                    error: "请传入不超过 10 个图片路径。"
+                }
+            }
+
+            const res: FileResult = {
+                success: true,
+            }
+
+            const resContent = await Promise.all( paths.map(async (filePath: string) => {
+                if( typeof filePath !== "string" || !filePath.trim() ){
+                    return {
+                        success: false,
+                        path: String(filePath),
+                        error: "无效的图片路径：" + filePath
+                    }
+                }
+
+                try{
+                    const readResult = await this.modelProcessorClient.imageRead({path: filePath})
+                    return {
+                        ...readResult,
+                        path: filePath
+                    }
+                }catch(e){
+                    return {
+                        success: false,
+                        path: filePath,
+                        error: "读取图片失败：" + String(e)
+                    }
+                }
+            }))
+
+            res.content = JSON.stringify(resContent)
+            return res;
         }else if(name === "writeDocx"){
             return this.writeDocx(aguments);
         }else if(name === "writeExcel"){
@@ -1269,15 +1374,23 @@ const pptx = new pptxgenjs()
         }
     }
 
-    async writeDocx(params: { code:string }): Promise<FileResult> {
-        if (!params.code?.trim()) {
+    async writeDocx(params: { code?:string,codePath?:string }): Promise<FileResult> {
+
+        if (!params.code && !params.codePath) {
             return {
                 success: false,
-                error: "缺失 code 参数。"
+                error: "必须提供 code 或 codePath 参数。"
             }
         }
 
-        if(params.code.includes("<content_released>")){
+        if (params.code && params.codePath) {
+            return {
+                success: false,
+                error: "code 和 codePath 不能同时提供，请选择其中一个。"
+            }
+        }
+
+        if(params.code?.includes("<content_released>")){
             return {
                 success: false,
                 error: "检测到 <content_released> 占位符，禁止执行。",
@@ -1297,23 +1410,20 @@ const pptx = new pptxgenjs()
         )
         // 4. 保存本次代码的历史版本
         const versionId = uuidv4()
-        const historyFilePath = path.join(
-            historyPath,
-            `${versionId}.js`,
-        )
-
-        const { code } = params
-        if (!code || typeof code !== 'string') {
-            return {
-                success: false,
-                error: 'docx code is required'
-            }
-        }
+        let historyFilePath = undefined
 
         try {
 
-            await fs.mkdir(historyPath, { recursive: true }),
-            await fs.writeFile(historyFilePath, params.code, 'utf8')
+            // 如果提供了code，则保存到历史版本文件中
+            if(params.code){
+                historyFilePath =  path.join(historyPath,`${versionId}.js`)
+                await fs.mkdir(historyPath, { recursive: true })
+                await fs.writeFile(historyFilePath, params.code, 'utf8')
+            }else{
+                historyFilePath =  params.codePath
+            }
+           
+            const code = params.code ?? (await fs.readFile(params.codePath!, 'utf8'))
 
             const execute = new Function(
                 'docx',
@@ -1341,21 +1451,33 @@ const pptx = new pptxgenjs()
         } catch (error: any) {
             return {
                 success: false,
-                error: error?.stack || error?.message || String(error)
+                error: error?.stack || error?.message || String(error),
+                content: JSON.stringify({
+                    result:"docx 文件写入失败",
+                    codePath: historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                })
             }
         }
     }
 
-    async writeExcel(params: { code:string }): Promise<FileResult> {
+    async writeExcel(params: { code?:string,codePath?:string }): Promise<FileResult> {
 
-        if (!params.code?.trim()) {
+        if (!params.code && !params.codePath) {
             return {
                 success: false,
-                error: "缺失 code 参数。"
+                error: "必须提供 code 或 codePath 参数。"
             }
         }
 
-        if(params.code.includes("<content_released>")){
+        if (params.code && params.codePath) {
+            return {
+                success: false,
+                error: "code 和 codePath 不能同时提供，请选择其中一个。"
+            }
+        }
+
+        if(params.code?.includes("<content_released>")){
             return {
                 success: false,
                 error: "检测到 <content_released> 占位符，禁止执行。",
@@ -1373,23 +1495,21 @@ const pptx = new pptxgenjs()
         )
         // 4. 保存本次代码的历史版本
         const versionId = uuidv4()
-        const historyFilePath = path.join(
-            historyPath,
-            `${versionId}.js`,
-        )
+        let historyFilePath = undefined
 
-        const { code } = params
-        if (!code || typeof code !== 'string') {
-            return {
-                success: false,
-                error: 'ExcelJS code is required'
-            }
-        }
+
 
         try {
-
-            await fs.mkdir(historyPath, { recursive: true }),
-            await fs.writeFile(historyFilePath, params.code, 'utf8')
+            // 如果提供了code，则保存到历史版本文件中
+            if(params.code){
+                historyFilePath =  path.join(historyPath,`${versionId}.js`)
+                await fs.mkdir(historyPath, { recursive: true })
+                await fs.writeFile(historyFilePath, params.code, 'utf8')
+            }else{
+                historyFilePath =  params.codePath
+            }
+           
+            const code = params.code ?? (await fs.readFile(params.codePath!, 'utf8'))
 
             const execute = new Function(
                 'ExcelJS',
@@ -1415,21 +1535,33 @@ const pptx = new pptxgenjs()
         } catch (error: any) {
             return {
                 success: false,
-                error: error?.stack || error?.message || String(error)
+                error: error?.stack || error?.message || String(error),
+                content: JSON.stringify({
+                    result:"Excel 文件写入失败",
+                    codePath: historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                })
             }
         }
     }
 
-    async writePptx(params: { code : string }): Promise<FileResult> {
+    async writePptx(params: { code? : string,codePath?:string }): Promise<FileResult> {
 
-        if (!params.code?.trim()) {
+        if (!params.code && !params.codePath) {
             return {
                 success: false,
-                error: "缺失 code 参数。"
+                error: "必须提供 code 或 codePath 参数。"
             }
         }
 
-        if(params.code.includes("<content_released>")){
+        if (params.code && params.codePath) {
+            return {
+                success: false,
+                error: "code 和 codePath 不能同时提供，请选择其中一个。"
+            }
+        }
+
+        if(params.code?.includes("<content_released>")){
             return {
                 success: false,
                 error: "检测到 <content_released> 占位符，禁止执行。",
@@ -1447,21 +1579,20 @@ const pptx = new pptxgenjs()
         )
         // 4. 保存本次代码的历史版本
         const versionId = uuidv4()
-        const historyFilePath = path.join(
-            historyPath,
-            `${versionId}.js`,
-        )
-
-        const { code } = params
-
-        if (!code || typeof code !== 'string') {
-            return {
-                success: false,
-                error: 'PPTX code is required'
-            }
-        }
+        let historyFilePath = undefined
 
         try {
+            // 如果提供了code，则保存到历史版本文件中
+            if(params.code){
+                historyFilePath =  path.join(historyPath,`${versionId}.js`)
+                await fs.mkdir(historyPath, { recursive: true })
+                await fs.writeFile(historyFilePath, params.code, 'utf8')
+            }else{
+                historyFilePath =  params.codePath
+            }
+           
+            const code = params.code ?? (await fs.readFile(params.codePath!, 'utf8'))
+
             const execute = new Function(
                 'pptxgenjs',
                 `
@@ -1473,15 +1604,12 @@ const pptx = new pptxgenjs()
                 `
             )
 
-            await fs.mkdir(historyPath, { recursive: true }),
-            await fs.writeFile(historyFilePath, params.code, 'utf8')
-
             await execute(pptxgenjs)
 
             return {
                 success: true,
                 content: JSON.stringify({
-                    result:"文件写入成功",
+                    result:"pptx 写入成功",
                     codePath: historyFilePath,
                     message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
                 })
@@ -1489,23 +1617,35 @@ const pptx = new pptxgenjs()
         } catch (error: any) {
             return {
                 success: false,
-                error: error?.stack || error?.message || String(error)
+                error: error?.stack || error?.message || String(error),
+                content: JSON.stringify({
+                    result:"pptx 写入失败",
+                    codePath: historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                })
             }
         }
     }
 
-    async renderImage(params: { code: string }): Promise<FileResult> {
+    async renderImage(params: { code?: string,codePath?:string }): Promise<FileResult> {
 
-        await initializeResvg()
-
-        if (!params.code?.trim()) {
+        if (!params.code && !params.codePath) {
             return {
                 success: false,
-                error: "缺失 code 参数。"
+                error: "必须提供 code 或 codePath 参数。"
             }
         }
 
-        if(params.code.includes("<content_released>")){
+        if (params.code && params.codePath) {
+            return {
+                success: false,
+                error: "code 和 codePath 不能同时提供，请选择其中一个。"
+            }
+        }
+
+        await initializeResvg()
+
+        if(params.code?.includes("<content_released>")){
             return {
                 success: false,
                 error: "检测到 <content_released> 占位符，禁止执行。",
@@ -1523,19 +1663,20 @@ const pptx = new pptxgenjs()
         )
         // 4. 保存本次代码的历史版本
         const versionId = uuidv4()
-        const historyFilePath = path.join(
-            historyPath,
-            `${versionId}.js`,
-        )
+        let historyFilePath = undefined
        
         try {
-            const { code } = params
-            if (!code?.trim()) {
-                throw new Error('图片生成代码不能为空')
+
+             // 如果提供了code，则保存到历史版本文件中
+            if(params.code){
+                historyFilePath =  path.join(historyPath,`${versionId}.js`)
+                await fs.mkdir(historyPath, { recursive: true })
+                await fs.writeFile(historyFilePath, params.code, 'utf8')
+            }else{
+                historyFilePath =  params.codePath
             }
 
-            await fs.mkdir(historyPath, { recursive: true }),
-            await fs.writeFile(historyFilePath, params.code, 'utf8')
+            const code = params.code ?? (await fs.readFile(params.codePath!, 'utf8'))
 
             const execute = new Function(
                 'satori',
@@ -1567,7 +1708,12 @@ const pptx = new pptxgenjs()
         } catch (error: any) {
             return {
                 success: false,
-                error: error?.stack || error?.message || String(error)
+                error: error?.stack || error?.message || String(error),
+                content: JSON.stringify({
+                    result:"图片生成失败",
+                    codePath: historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                })
             }
         }
     }
@@ -1575,17 +1721,26 @@ const pptx = new pptxgenjs()
     async renderShortVideo(params: {
         projectPath: string
         refferResource: string[]
-        code: string
+        code?: string,
+        codePath?: string
     }): Promise<FileResult> {
 
-        if (!params.code?.trim()) {
+        if (!params.code && !params.codePath) {
             return {
                 success: false,
-                error: "缺失 code 参数。"
+                error: "必须提供 code 或 codePath 参数。"
             }
         }
 
-        if(params.code.includes("<content_released>")){
+        if (params.code && params.codePath) {
+            return {
+                success: false,
+                error: "code 和 codePath 不能同时提供，请选择其中一个。"
+            }
+        }
+        
+
+        if(params.code?.includes("<content_released>")){
             return {
                 success: false,
                 error: "检测到 <content_released> 占位符，禁止执行。",
@@ -1598,17 +1753,34 @@ const pptx = new pptxgenjs()
         // Remotion 项目目录
         const remotionPath = path.join(projectPath, 'remotion')
         const publicPath = path.join(remotionPath, 'public')
+        // 历史代码统一保存到当前 Workspace
+        const historyPath = path.join(
+            this.workspacePath,
+            '.agent',
+            'generated',
+            'codes',
+            'render_video',
+        )
+
+        // 3. 复制引用素材到 public 根目录
+        // 同名文件直接覆盖
+        const copiedResources: string[] = []
+
+        // 4. 保存本次代码的历史版本
+        const versionId = uuidv4()
+        let historyFilePath = undefined
+        
 
         try {
             
-            // 历史代码统一保存到当前 Workspace
-            const historyPath = path.join(
-                this.workspacePath,
-                '.agent',
-                'generated',
-                'codes',
-                'render_video',
-            )
+            // 如果提供了code，则保存到历史版本文件中
+            if(params.code){
+                historyFilePath =  path.join(historyPath,`${versionId}.tsx`)
+                await fs.mkdir(historyPath, { recursive: true })
+                await fs.writeFile(historyFilePath, params.code, 'utf8')
+            }else{
+                historyFilePath =  params.codePath
+            }
 
             // 1. 创建目录
             await Promise.all([
@@ -1688,10 +1860,6 @@ const pptx = new pptxgenjs()
                 }
             }
 
-            // 3. 复制引用素材到 public 根目录
-            // 同名文件直接覆盖
-            const copiedResources: string[] = []
-
             for (const resourcePath of params.refferResource ?? []) {
                 const sourcePath = path.resolve(resourcePath)
                 const stat = await fs.stat(sourcePath)
@@ -1707,20 +1875,12 @@ const pptx = new pptxgenjs()
 
                 copiedResources.push(filename)
             }
-
-            // 4. 保存本次代码的历史版本
-            const versionId = uuidv4()
-            const historyFilePath = path.join(
-                historyPath,
-                `${versionId}.tsx`,
-            )
-
-            await fs.writeFile(historyFilePath, params.code, 'utf8')
-
+           
+            const code = params.code ?? (await fs.readFile(params.codePath!, 'utf8'))
             // 5. 更新当前组件源码
             const componentPath = path.join(remotionPath, 'Promo.tsx')
 
-            await fs.writeFile(componentPath, params.code, 'utf8')
+            await fs.writeFile(componentPath, code, 'utf8')
 
             await this.remotionBuild(remotionPath)
 
@@ -1728,19 +1888,27 @@ const pptx = new pptxgenjs()
                 success: true,
                 type: 'text',
                 content: JSON.stringify({
+                    result:"视频生成成功",
                     projectPath,
-                    remotionPath,
-                    componentCodePath:componentPath,
-                    historyCodePath:historyFilePath,
-                    versionId,
+                    // remotionPath,
                     copiedResources,
                     previewHtml: path.join(remotionPath, 'dist/index.html'),
+                    codePath:historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
                 }),
             }
         } catch (error: any) {
             return {
                 success: false,
-                error: error?.stack || error?.message || String(error)
+                error: error?.stack || error?.message || String(error),
+                content: JSON.stringify({
+                    result:"视频生成失败",
+                    projectPath,
+                    // remotionPath,
+                    copiedResources,
+                    codePath:historyFilePath,
+                    message:"codePath 是本次代码的历史版本路径。后续修改时，可读取该文件了解原有实现，并在此基础上进行修改。"
+                }),
             }
         }
     }

@@ -6,6 +6,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import skillClient from "./skill-client.js"
 import { processManager } from "../utils/process-manager.js"
+import { AgentRunMode } from "../agent/agent-runtime.js"
 
 const execAsync = promisify(exec)
 
@@ -83,6 +84,23 @@ export default class ShellClient {
     }
 
     public static async getRuntimeDependencyCommands(): Promise<string[]> {
+        // 服务端
+        if (process.platform === "linux" && AgentRunMode === "server") {
+            return [
+                "ffmpeg",
+                "ffprobe",
+                "magick",
+                "node",
+                "npm",
+                "npx",
+                "pandoc",
+                "python",
+                "uv",
+                "uvx",
+                "soffice",
+                "yt-dlp"
+            ]
+        }
         if (process.platform !== 'win32') {
             return []
         }
@@ -118,14 +136,10 @@ export default class ShellClient {
 
                 for (const file of files) {
                     if (
-                        file.isFile() &&
-                        file.name.toLowerCase().endsWith('.exe')
+                        file.isFile() && (file.name.toLowerCase().endsWith('.exe') || file.name.toLowerCase().endsWith('.cmd'))
                     ) {
                         commands.push(
-                            path.basename(
-                                file.name,
-                                path.extname(file.name)
-                            )
+                            path.basename(file.name,path.extname(file.name))
                         )
                     }
                 }
@@ -231,7 +245,7 @@ export default class ShellClient {
     public async executeShell(command: string, timeout: number = 300,onProcess?:(pid:number|undefined)=>void): Promise<ShellResult> {
 
         let actualCommand = command
-        if (this.shellEnvironment.shellName === "PowerShell") {
+        if (this.shellEnvironment.shellName === "powershell" || this.shellEnvironment.shellName === "pwsh") {
             actualCommand = `
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force;
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false);

@@ -4,6 +4,8 @@ import path from "node:path"
 
 export type ShellOS = "windows" | "linux" | "macos"
 
+export type ShellName = "pwsh" | "powershell" | "cmd" | "bash" | "sh" | "zsh" | "fish"
+
 export type ShellEnvironment = {
     os: ShellOS
     arch: string
@@ -19,7 +21,7 @@ export type ShellEnvironment = {
     /**
      * 给模型看的 Shell 名称
      */
-    shellName: string,
+    shellName: ShellName,
 
     shellArgs: string[],
 
@@ -112,7 +114,7 @@ function findExecutable(name: string): string | null {
  */
 function getWindowsShell(): {
     shell: string
-    shellName: string,
+    shellName: ShellName,
     shellArgs: string[],
     commandArg: string
 } {
@@ -122,7 +124,7 @@ function getWindowsShell(): {
     if (pwsh) {
         return {
             shell: pwsh,
-            shellName: "PowerShell",
+            shellName: "pwsh",
             shellArgs: ["-ExecutionPolicy", "Bypass"],
             commandArg: "-Command"
         }
@@ -134,7 +136,7 @@ function getWindowsShell(): {
     if (powershell) {
         return {
             shell: powershell,
-            shellName: "PowerShell",
+            shellName: "powershell",
             shellArgs: ["-ExecutionPolicy", "Bypass"],
             commandArg: "-Command"
         }
@@ -143,7 +145,7 @@ function getWindowsShell(): {
     // 3. CMD
     return {
         shell: process.env.ComSpec ?? "cmd.exe",
-        shellName: "CMD",
+        shellName: "cmd",
         shellArgs: [],
         commandArg: "/C"
     }
@@ -162,7 +164,7 @@ function getWindowsShell(): {
  */
 function getLinuxShell(): {
     shell: string
-    shellName: string,
+    shellName: ShellName,
     shellArgs: string[],
     commandArg: string
 } {
@@ -173,7 +175,7 @@ function getLinuxShell(): {
 
         return {
             shell: userShell,
-            shellName: path.basename(userShell),
+            shellName: path.basename(userShell) as ShellName,
             shellArgs: [],
             commandArg: "-c"
         }
@@ -221,7 +223,7 @@ function getLinuxShell(): {
  */
 function getMacShell(): {
     shell: string
-    shellName: string,
+    shellName: ShellName,
     shellArgs: string[],
     commandArg: string
 } {
@@ -232,7 +234,7 @@ function getMacShell(): {
 
         return {
             shell: userShell,
-            shellName: path.basename(userShell),
+            shellName: path.basename(userShell) as ShellName,
             shellArgs: [],
             commandArg: "-c"
         }

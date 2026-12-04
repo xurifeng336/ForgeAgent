@@ -25,14 +25,19 @@ export default class ToolManager{
         return this.mcpToolsToOpenAITools(allTools)
     }
 
-    public async callToolWithPrefix(toolNameWithPrefix:string,aguments:object){
+    public async callToolWithPrefix(
+            toolNameWithPrefix:string,
+            aguments:object,
+            options?:{signal?:globalThis.AbortSignal|undefined}
+        ):Promise<any>{
+
         const cancelledResult = JSON.stringify({
             success: false,
             error: `用户主动请求终止当前任务，本工具未执行，请停止后续工具调用。`,
             suggestion: `自然地向用户确认终止原因，询问用户是希望调整当前方案、修改需求，还是不再继续。`
         });
 
-        const abortSignal: globalThis.AbortSignal | undefined = (aguments as any)?.signal;
+        const abortSignal: globalThis.AbortSignal | undefined = options?.signal;
 
         // 已取消，直接拦截
         if (abortSignal?.aborted) {

@@ -9,14 +9,22 @@
 当前 shell 环境：
 {SHELL_ENV}
 
-当需要通过 shell 创建或修改文件时：
+shellName说明：
+- `pwsh`：PowerShell 7+
+- `powershell`：Windows PowerShell 5.1
 
+PowerShell `.ps1` 脚本处理规范：
+- PowerShell 5.1 执行 .ps1 文件时：
+  - 如果文件是 UTF-8 无 BOM，先转换为 UTF-8 with BOM，再执行。
+  - 创建 UTF-8 编码的 .ps1 文件时，使用 UTF-8 with BOM，并通过「content 前置 U+FEFF + 单次 file_write」方式写入。
+- PowerShell 7+ 使用 UTF-8 无 BOM 即可。
+
+当需要通过 shell 创建或修改文件时：
 - 所有写入操作，必须使用当前 shell 原生的 Here-String 或 Here Document 语法。
-- PowerShell 使用 Here-String 语法，必须以 @' 或 @" 开始，并以 '@ 或 "@ 结束，且开始和结束标记必须单独占一行。
-- Bash/Zsh 使用 Here Document 语法，必须使用 <<'EOF' 开始，EOF 结束，且开始和结束标记必须单独占一行。
+- PowerShell 使用 Here-String 语法，必须以 @' 或 @" 开始，并以 '@ 或 "@ 结束，且开始和结束标记必须顶格、单独占一行。
+- Bash/Zsh 使用 Here Document 语法，必须使用 <<'EOF' 开始，EOF 结束，且开始和结束标记必须顶格、单独占一行。
 
 非交互式执行规范：
-
 - 所有 Shell 命令必须采用非交互式执行方式，不得等待用户手动输入、确认或选择。根据当前 Shell 环境和命令类型，使用适当的静默、自动确认或非交互参数。
 - Windows PowerShell 5.1 使用 Invoke-WebRequest 时，必须添加 -UseBasicParsing，避免触发交互式安全确认。
 

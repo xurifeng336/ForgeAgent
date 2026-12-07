@@ -1,7 +1,6 @@
 import { Server } from "socket.io";
 import WorkspaceContext, { type FileScope } from "./workspace-context.js";
 import AgentSession from "./agent-session.js";
-import agentLoop from "./agent-loop.js";
 import Terminal from "../clients/terminal.js";
 import path from "node:path";
 import express from 'express'
@@ -32,15 +31,6 @@ function isAbsolutePath(value: string) {
         || pathPosix.isAbsolute(value)
 }
 
-// 内存接收，安装前先完成校验
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: {
-        files: 1000,
-        fileSize: 50 * 1024 * 1024, // 单文件最大 50MB
-        fieldSize: 1024 * 1024,
-    },
-})
 
 export interface AgentRunTimeOptions {
     /** 当前应用版本 */
@@ -58,15 +48,16 @@ let httpBaseUrl = process.env.HTTP_BASE_URL
 
 export const AgentRunMode: "client" | "server" = process.env.AgentRunMode as ("client" | "server") || "client"
 
+export let agentRuntime: AgentRunTime = null as any
+
 export default class AgentRunTime {
 
     private workspaces: Map<string, WorkspaceContext> = new Map<string, WorkspaceContext>()
     private io: Server | null = null
     
     constructor(private readonly options: AgentRunTimeOptions) {
+        agentRuntime = this
     }
-
-   
 
     public async stop(){
       await  processManager.killAll();
@@ -163,7 +154,7 @@ export default class AgentRunTime {
                     "api-key":apiKey
                 }
             })
-            const data = await streamRes.json()
+            const data:any = await streamRes.json()
             if(data.success){
                 res.json({success:true,result:data.result})
             }else{
@@ -744,11 +735,7 @@ export default class AgentRunTime {
                 return
             }
             // Workspace
-            let workspaceContext = this.workspaces.get(workspacePath as string)
-            if (!workspaceContext) {
-                workspaceContext = new WorkspaceContext(workspacePath as string)
-                this.workspaces.set(workspacePath as string, workspaceContext)
-            }
+            let workspaceContext = this.getOrCreateWorkspaceContext(workspacePath as string)
 
             socket.on("terminal", async(msg:{terminalId:string,method:string,data:any}) => {
                 const terminalId = msg.terminalId
@@ -1066,59 +1053,105 @@ export default class AgentRunTime {
                    }
                    socket.emit('fetchResponse', {requestId:request.requestId,data:sessions})
                 }else if(request.method == 'session_delete'){
-                    const {sessionId} = request.params
-                    const tasks = await taskClient.loadTasks()
-                    const task = tasks.find(task=>task.sessionId == sessionId);
-                    // 删除 session 的时候，要删除 session 绑定的 task
-                    if(task){
-                        await taskClient.manageScheduledTask({
-                            action:"delete",
-                            sessionId,
-                            workspacePath:workspaceContext.workspacePath
-                        })
-                    }
-                    // 删除 .agent\datas\sessions 下  {sessionId}.llm.jsonl {sessionId}.user.jsonl {sessionId}.config.json
-                    let res = {}
-                    if (!sessionId || path.basename(sessionId) !== sessionId) {
-                        throw new Error('Invalid sessionId')
-                    }
+                    const { sessionId } = request.params
+                    let res: any = {}
 
-                    const sessionsPath = path.join(
-                        workspaceContext.workspacePath,
-                        '.agent',
-                        'datas',
-                        'sessions'
-                    )
-
-                    const files = [
-                        `${sessionId}.llm.jsonl`,
-                        `${sessionId}.user.jsonl`,
-                        `${sessionId}.config.json`
-                    ]
                     try {
-                        await Promise.all(
-                            files.map(async file => {
-                                try {
-                                    await fs.unlink(path.join(sessionsPath, file))
-                                } catch (error: any) {
-                                    if (error.code !== 'ENOENT') {
-                                        throw error
-                                    }
-                                }
-                            })
-                        )
-                        res =  {
-                            success: true,
-                            sessionId
+                        // 校验 Session ID
+                        const validateSessionId = (id: string) => {
+                            if (!id || path.basename(id) !== id) {
+                                throw new Error('Invalid sessionId')
+                            }
                         }
-                    }catch (e) {
-                        res =  {
+                        validateSessionId(sessionId)
+
+                        // 递归收集所有子 Session
+                        const sessionIds: string[] = []
+                        const visited = new Set<string>()
+
+                        const collectChildSessions = async (id: string) => {
+                            if (visited.has(id)) return
+
+                            validateSessionId(id)
+                            visited.add(id)
+
+                            sessionIds.push(id)
+
+                            const session = await this.getOrCreateSession(
+                                workspacePath as string,
+                                id
+                            )
+
+                            const childSessionIds = session.getChildSessionIds()
+
+                            for (const childId of childSessionIds) {
+                                await collectChildSessions(childId)
+                            }
+                        }
+
+                        await collectChildSessions(sessionId)
+
+                        // 加载定时任务
+                        const tasks = await taskClient.loadTasks()
+
+                        // 删除所有 Session 绑定的定时任务
+                        for (const id of sessionIds) {
+                            const task = tasks.find(task => task.sessionId === id)
+
+                            if (task) {
+                                await taskClient.manageScheduledTask({
+                                    action: "delete",
+                                    sessionId: id,
+                                    workspacePath: workspaceContext.workspacePath
+                                })
+                            }
+                        }
+
+                        // 删除 Session 文件（子 Session 优先，主 Session 最后）
+                        const sessionsPath = path.join(
+                            workspaceContext.workspacePath,
+                            '.agent',
+                            'datas',
+                            'sessions'
+                        )
+
+                        for (const id of sessionIds.reverse()) {
+                            const files = [
+                                `${id}.llm.jsonl`,
+                                `${id}.user.jsonl`,
+                                `${id}.config.json`
+                            ]
+
+                            await Promise.all(
+                                files.map(async file => {
+                                    try {
+                                        await fs.unlink(path.join(sessionsPath, file))
+                                    } catch (error: any) {
+                                        if (error.code !== 'ENOENT') {
+                                            throw error
+                                        }
+                                    }
+                                })
+                            )
+                        }
+
+                        res = {
+                            success: true,
+                            sessionId,
+                            deletedSessionIds: sessionIds
+                        }
+
+                    } catch (e) {
+                        res = {
                             success: false,
                             error: String(e)
                         }
                     }
-                    socket.emit('fetchResponse', {requestId:request.requestId,data:res})
 
+                    socket.emit('fetchResponse', {
+                        requestId: request.requestId,
+                        data: res
+                    })
                 }else if(request.method == "set_session_title"){
                     const {sessionId,newTitle} = request.params
                     const tasks = await taskClient.loadTasks()
@@ -1195,22 +1228,10 @@ export default class AgentRunTime {
             }
 
             // Workspace
-            let workspaceContext = this.workspaces.get(workspacePath as string)
-
-            if (!workspaceContext) {
-                workspaceContext = new WorkspaceContext(workspacePath as string)
-                this.workspaces.set(workspacePath as string, workspaceContext)
-            }
+            let workspaceContext = this.getOrCreateWorkspaceContext(workspacePath as string)
 
             // Session
-            let session = workspaceContext.sessions.get(sessionId as string)
-
-            if (!session) {
-                session = new AgentSession(workspacePath as string, sessionId as string)
-                await session.init()
-                workspaceContext.sessions.set(sessionId as string, session)
-            }
-
+            let session = await this.getOrCreateSession(workspacePath as string, sessionId as string)
             session.addSocket(socket)
 
             socket.on('message', async(message) => {
@@ -1221,7 +1242,7 @@ export default class AgentRunTime {
                     }
                 })
                 try{
-                    await agentLoop.run({message:message,workSpaceContext:workspaceContext, session:session})
+                    await session.agentLoop.run({message:message,workSpaceContext:workspaceContext, session:session})
                 }catch(e){
                     console.log(e)
                 }
@@ -1243,8 +1264,19 @@ export default class AgentRunTime {
                     }   
                     socket.emit('fetchResponse', {requestId:request.requestId,data:userMessages})
                 }else if (request.method === "stop_request"){
+                    // 主agent的取消，要向下同步到每个子agent。子agent的取消不能向上同步到主
                     session.activeResponse.stopRequest = true;
                     session.activeResponse.abortController?.abort();
+                    const childSessionIds = session.getChildSessionIds();
+                    if(childSessionIds.length > 0 ){
+                        for (const childSessionId of childSessionIds) {
+                            const childAgent = await this.getOrCreateSession(session.workspacePath,childSessionId);
+                            if(childAgent){
+                                childAgent.activeResponse.stopRequest = true;
+                                childAgent.activeResponse.abortController?.abort();
+                            }
+                        }
+                    }
                 }
             })
 
@@ -1262,5 +1294,27 @@ export default class AgentRunTime {
             console.error('TaskScheduler 初始化失败:', err)
         });
 
+    }
+
+    public getOrCreateWorkspaceContext(workspacePath:string):WorkspaceContext{
+        let workspaceContext = this.workspaces.get(workspacePath as string)
+        if (!workspaceContext) {
+            workspaceContext = new WorkspaceContext(workspacePath as string)
+            this.workspaces.set(workspacePath as string, workspaceContext)
+        }
+        return workspaceContext;
+    }
+
+    public async getOrCreateSession(workspacePath:string,sessionId:string):Promise<AgentSession>{
+        let workspaceContext = this.getOrCreateWorkspaceContext(workspacePath as string)
+        // Session
+        let session = workspaceContext.sessions.get(sessionId as string)
+
+        if (!session) {
+            session = new AgentSession(workspacePath as string, sessionId as string)
+            await session.init()
+            workspaceContext.sessions.set(sessionId as string, session)
+        }
+        return session;
     }
 }

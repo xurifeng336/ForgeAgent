@@ -17,9 +17,15 @@
             </n-button>
         </div>
         <div style="padding: 8px 5px;overflow: auto;flex: 1;min-height: 0;height: 100%;padding-bottom: 0px;">
-            <div v-for="session in sessions" :class="session.selected ? 'session_item selected' : 'session_item' " 
+            <div v-for="session in sessions" 
+                 :class="session.selected ? 'session_item selected' : 'session_item' "
                  @contextmenu="onContextMenu($event,session)"
-                 style="display: flex;justify-content: space-between;align-items: center;"
+                 :style="{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            paddingLeft: (session as any).child ? '22px' : 'none',
+                            alignItems: 'center'
+                         }"
                  :key="session.sessionId"
                  @click="onSessionClick(session.sessionId)">
                 <span v-if="!session.editing"
@@ -57,14 +63,16 @@ import ContextMenu from '@imengyu/vue3-context-menu'
 import '@imengyu/vue3-context-menu/lib/vue3-context-menu.css'
 import { h } from 'vue';
 import SvgIcon from './svg-icon.vue'
-import { useModal,NButton  } from 'naive-ui'
+import { useModal,NButton,useMessage  } from 'naive-ui'
 const modal = useModal()
+
+const message = useMessage()
 
 type Session = {
     sessionId:string,
     sessionTitle:string,
     editing:boolean,
-    selected:boolean
+    selected:boolean,
  }
 
 function onContextMenu(e: MouseEvent, session: Session) {
@@ -93,6 +101,10 @@ function onContextMenu(e: MouseEvent, session: Session) {
                     svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 28 28"><g fill="none"><path d="M14 2.25a3.75 3.75 0 0 1 3.745 3.55l.005.2h5.5a.75.75 0 0 1 .102 1.493l-.102.007h-1.059l-1.22 15.053A3.75 3.75 0 0 1 17.233 26h-6.466a3.75 3.75 0 0 1-3.738-3.447L5.808 7.5H4.75a.75.75 0 0 1-.743-.648L4 6.75a.75.75 0 0 1 .648-.743L4.75 6h5.5A3.75 3.75 0 0 1 14 2.25zm6.687 5.25H7.313l1.211 14.932a2.25 2.25 0 0 0 2.243 2.068h6.466a2.25 2.25 0 0 0 2.243-2.068L20.686 7.5zm-8.937 3.75a.75.75 0 0 1 .743.648L12.5 12v8a.75.75 0 0 1-1.493.102L11 20v-8a.75.75 0 0 1 .75-.75zm4.5 0a.75.75 0 0 1 .743.648L17 12v8a.75.75 0 0 1-1.493.102L15.5 20v-8a.75.75 0 0 1 .75-.75zM14 3.75a2.25 2.25 0 0 0-2.245 2.096L11.75 6h4.5l-.005-.154A2.25 2.25 0 0 0 14 3.75z" fill="currentColor"></path></g></svg>`
                 }) ,
                 onClick: () => {
+                    if((session as any).child){
+                        message.info("子 Agent 由主 Agent 管理，暂不支持单独删除。")
+                        return;
+                    }
                     targetSession.value = session
                     const m = modal.create({
                         preset: 'card',
@@ -207,8 +219,21 @@ async function listSessions(){
         params:{}
     })
     const sSessionId = localStorage.getItem(props.workspacePath + "_selectedSession") || ""
-    sessions.value = sList
-    sessions.value.forEach(session=>session.selected = session.sessionId == sSessionId)
+    sessions.value = sList.flatMap((s:any)=>{
+                        return (s.childAgents && s.childAgents.length > 0)
+                                ? [
+                                    {...s,sessionTitle:"↳ "+s.sessionTitle},
+                                    ...s.childAgents.map((child:any) => ({
+                                        ...child,
+                                        child: true,
+                                        sessionTitle:"• "+child.sessionTitle
+                                    }))
+                                ]
+                                : [s]
+                        })
+    sessions.value
+            .forEach(session=>session.selected = session.sessionId == sSessionId)
+    console.log("listSessions",JSON.stringify(sessions.value,null,2))
 }
 
 let sessionListTimer:any = null;
@@ -256,6 +281,7 @@ watch(
 .session_item:hover{
    background-color: #303030; 
    border-radius: 6px;
+   
 }
 .session_item.selected{
    background-color: #303030; 

@@ -1,5 +1,5 @@
 
-export type MessageSource = 'user' | 'scheduled'
+export type MessageSource = 'user' | 'scheduled' | 'parentAgent' | 'childAgent'
 
 export type UserMessage= {
     uuid:string,

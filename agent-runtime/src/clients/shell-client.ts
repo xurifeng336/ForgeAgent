@@ -1,4 +1,4 @@
-import { exec, type ExecOptions } from "node:child_process"
+import { exec, spawn, type ExecOptions } from "node:child_process"
 import { promisify } from "node:util"
 import { getShellEnvironment, type ShellEnvironment } from "./shell-environment.js"
 import path from "node:path"
@@ -7,6 +7,8 @@ import os from 'node:os'
 import skillClient from "./skill-client.js"
 import { processManager } from "../utils/process-manager.js"
 import { AgentRunMode } from "../agent/agent-runtime.js"
+import {v4 as uuidv4} from "uuid"
+import { createWriteStream } from "node:fs"
 
 const execAsync = promisify(exec)
 
@@ -15,6 +17,12 @@ export type ShellResult = {
     returncode: number
     stdout: string
     stderr: string
+}|{
+    success:boolean,
+    processId:number|undefined,
+    processLogPath:string
+}|{
+    success:boolean
 }
 
 
@@ -136,7 +144,7 @@ export default class ShellClient {
 
                 for (const file of files) {
                     if (
-                        file.isFile() && (file.name.toLowerCase().endsWith('.exe') || file.name.toLowerCase().endsWith('.cmd'))
+                        file.isFile() && (file.name.toLowerCase().endsWith('.exe'))
                     ) {
                         commands.push(
                             path.basename(file.name,path.extname(file.name))
@@ -194,6 +202,38 @@ export default class ShellClient {
                     },
                     required: ["command"],
                 }
+            },
+            {
+                name: "startBackgroundShell",
+                description: `
+在后台启动 shell 命令，立即返回进程 ID 和日志文件路径。
+
+适用于需要持续运行的服务或进程，例如：前端/后端服务、测试服务器、Mock Server 等。
+
+使用规则：
+- 持续运行的服务优先使用此工具，禁止使用操作系统原生后台启动方式（如 Start-Process、Start-Job、nohup、& 等）自行管理后台服务。
+- 一次性命令、构建和测试等需要等待结果的任务，使用 executeShell。
+- 通过日志文件查看后台任务的执行结果。
+- 停止后台进程使用 killBackgroundShell。
+`,
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        command: { type: "string", description: "需要在后台执行的 shell 命令" }
+                    },
+                    required: ["command"]
+                }
+            },
+            {
+                name: "killBackgroundShell",
+                description: "终止通过 startBackgroundShell 启动的后台进程及其所有子进程。",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        processId: { type: "number", description: "后台进程 ID" }
+                    },
+                    required: ["processId"]
+                }
             }
         ]
     }
@@ -237,12 +277,20 @@ export default class ShellClient {
     }
 
     public async runWithName(name: string,aguments:{command: string,
-                                                    onProcess?: (pid: number | undefined) => void}
+                                                    onProcess?: (pid: number | undefined) => void
+                                                   } | any
                             ): Promise<ShellResult>{
-        return await this.executeShell(aguments.command,300,aguments.onProcess)
+        if(name === 'executeShell'){
+            return await this.executeShell(aguments.command,180,aguments.onProcess)
+        }else if(name === 'startBackgroundShell'){
+            return await this.startBackgroundShell(aguments.command)
+        }else if(name === 'killBackgroundShell'){
+            return await this.killBackgroundShell(aguments.processId)
+        }
+        throw new Error(`没有找到tool: ${name}`)
     }
 
-    public async executeShell(command: string, timeout: number = 300,onProcess?:(pid:number|undefined)=>void): Promise<ShellResult> {
+    public async executeShell(command: string, timeout: number = 180,onProcess?:(pid:number|undefined)=>void): Promise<ShellResult> {
 
         let actualCommand = command
         if (this.shellEnvironment.shellName === "powershell" || this.shellEnvironment.shellName === "pwsh") {
@@ -331,6 +379,92 @@ ${command}
                         ? error.stderr
                         : error?.message ?? String(error)
             }
+        }
+    }
+
+    public async startBackgroundShell(command:string){
+        let dependencyPaths = await ShellClient.getRuntimeDependencyEnvPaths()
+
+        const env = {
+            ...process.env,
+
+            UV_DEFAULT_INDEX:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            PIP_INDEX_URL:'https://repo.huaweicloud.com/repository/pypi/simple',
+
+            npm_config_registry:'https://registry.npmmirror.com',
+
+            // Python 标准输入输出统一使用 UTF-8
+            PYTHONUTF8: '1',
+            PYTHONIOENCODING: 'utf-8',
+            
+            PATH: [
+                ...dependencyPaths,
+                process.env.PATH
+            ].join(path.delimiter)
+        }
+
+
+        const _process = spawn(
+            this.shellEnvironment.shell,
+            [  ...this.shellEnvironment.shellArgs,
+                this.shellEnvironment.commandArg,
+                command
+            ],
+            {
+                cwd: this.workspacePath,
+                env,
+                stdio: ["pipe", "pipe", "pipe"]
+            }
+        )
+
+        processManager.register(_process)
+
+        const processLogPath = path.join(
+            this.workspacePath,
+            ".agent",
+            "datas",
+            "process_logs",
+            `${uuidv4()}.log`
+        )
+
+        await fs.mkdir(path.dirname(processLogPath), {
+            recursive: true
+        })
+
+        const logStream = createWriteStream(processLogPath, {
+            flags: "a",
+            encoding: "utf8"
+        })
+
+        const writeLog = (type: string, data: Buffer | string) => {
+            logStream.write(`\n[${Date.now()}] [${type}] ${data.toString()}`)
+        }
+
+        _process.stdout.on("data", data => writeLog("stdout", data))
+        _process.stderr.on("data", data => writeLog("stderr", data))
+
+        _process.on("exit", (code, signal) => {
+            writeLog("exit", `code: ${code}, signal: ${signal}`)
+            logStream.end()
+        })
+
+        _process.on("error", error => {
+            writeLog("error", String(error))
+            logStream.end()
+        })
+
+        return {
+            success: true,
+            processId: _process.pid,
+            processLogPath
+        }
+    }
+
+    public async killBackgroundShell(processId:number){
+        await processManager.kill(processId)
+        return {
+            success: true,
         }
     }
 

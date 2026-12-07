@@ -93,93 +93,95 @@ export default class WorkspaceContext {
         return false;
 
     }
+   
 
-    // // 创建 workspace 下的 python 虚拟环境
-    // async checkAndCreateRuntimePythonVenv() {
-    //     if(this.pythonVenvChecked){
-    //         return
-    //     }
-        
-    //     this.pythonVenvChecked = true
-
-    //     const venvPath = path.join(
+    // public async listSessions(): Promise<{sessionId:string,sessionTitle:string,updateTime:Date}[]> {
+    //     const sessionsPath = path.join(
     //         this.workspacePath,
     //         ".agent",
-    //         ".venv"
+    //         "datas",
+    //         "sessions"
     //     )
 
-    //     const isWindows = process.platform === "win32"
+    //     // 确保 sessions 目录存在
+    //     await fs.mkdir(sessionsPath, {
+    //         recursive: true
+    //     })
 
-    //     const venvPython = path.join(
-    //         venvPath,
-    //         isWindows ? "Scripts" : "bin",
-    //         isWindows ? "python.exe" : "python"
+    //     const files = await fs.readdir(sessionsPath)
+
+    //     const configs = files.filter(
+    //         file => file.endsWith(".config.json")
     //     )
 
-    //     // 1. 检查虚拟环境是否已经存在
-    //     try {
-    //         await fs.access(venvPython)
+    //     const sessions = await Promise.all(
+    //         configs.map(async file => {
 
-    //         return {
-    //             success: true,
-    //             created: false,
-    //             pythonPath: venvPython
-    //         }
-    //     } catch {
-    //         // 不存在，继续创建
-    //     }
+    //             const configPath = path.join(
+    //                 sessionsPath,
+    //                 file
+    //             )
 
-    //     // 2. 检查系统是否有可用的 Python
-    //     const pythonCommand = isWindows
-    //         ? "python"
-    //         : "python3"
+    //             const id = file.replace(".config.json", "")
 
-    //     const check = await this.shellClient.executeShell(`${pythonCommand} --version`)
+    //             const content = await fs.readFile(
+    //                 configPath,
+    //                 "utf-8"
+    //             )
 
-    //     if (!check.success) {
-    //         return {
-    //             success: false,
-    //             created: false,
-    //             error: "未找到可用的 Python 环境，无法创建虚拟环境。"
-    //         }
-    //     }
+    //             const config = JSON.parse(content)
 
-    //     // 3. 确保 .agent 目录存在
-    //     await fs.mkdir(
-    //         path.join(this.workspacePath, ".agent"),
-    //         { recursive: true }
+    //             let updateTime: Date
+
+    //             // 默认使用 config 时间
+    //             const configStat = await fs.stat(configPath)
+    //             updateTime = configStat.mtime
+
+
+    //             // 优先使用 llm.jsonl 时间
+    //             const llmPath = path.join(
+    //                 sessionsPath,
+    //                 `${id}.llm.jsonl`
+    //             )
+
+    //             try {
+
+    //                 const llmStat = await fs.stat(llmPath)
+
+    //                 updateTime = llmStat.mtime
+
+    //             } catch {
+    //                 // llm文件不存在，保持config时间
+    //             }
+
+    //             return {
+    //                 sessionId: id,
+    //                 sessionTitle: config.sessionTitle ?? "Untitled",
+    //                 updateTime
+    //             }
+    //         })
     //     )
 
-    //     // 4. 创建虚拟环境
-    //     const result = await this.shellClient.executeShell(`${pythonCommand} -m venv "${venvPath}"`)
 
-    //     if (!result.success) {
-    //         return {
-    //             success: false,
-    //             created: false,
-    //             error: result.stderr || "创建 Python 虚拟环境失败"
-    //         }
-    //     }
+    //     sessions.sort(
+    //         (a, b) =>
+    //             b.updateTime.getTime() -
+    //             a.updateTime.getTime()
+    //     )
 
-    //     // 5. 验证虚拟环境是否创建成功
-    //     try {
-    //         await fs.access(venvPython)
 
-    //         return {
-    //             success: true,
-    //             created: true,
-    //             pythonPath: venvPython
-    //         }
-    //     } catch {
-    //         return {
-    //             success: false,
-    //             created: false,
-    //             error: "Python 虚拟环境创建命令已执行，但未找到 Python 解释器。"
-    //         }
-    //     }
+    //     return sessions
     // }
 
-    public async listSessions(): Promise<{sessionId:string,sessionTitle:string,updateTime:Date}[]> {
+    public async listSessions(): Promise<{
+        sessionId: string,
+        sessionTitle: string,
+        updateTime: Date,
+        childAgents: {
+            sessionId: string,
+            sessionTitle: string
+        }[]
+    }[]> {
         const sessionsPath = path.join(
             this.workspacePath,
             ".agent",
@@ -187,7 +189,6 @@ export default class WorkspaceContext {
             "sessions"
         )
 
-        // 确保 sessions 目录存在
         await fs.mkdir(sessionsPath, {
             recursive: true
         })
@@ -198,15 +199,23 @@ export default class WorkspaceContext {
             file => file.endsWith(".config.json")
         )
 
-        const sessions = await Promise.all(
+        // 读取所有 Session 配置
+        const sessionMap = new Map<string, {
+            sessionId: string,
+            sessionTitle: string,
+            updateTime: Date,
+            parentSessionId?: string,
+            childSessionIds?: string[]
+        }>()
+
+        await Promise.all(
             configs.map(async file => {
+                const id = file.replace(".config.json", "")
 
                 const configPath = path.join(
                     sessionsPath,
                     file
                 )
-
-                const id = file.replace(".config.json", "")
 
                 const content = await fs.readFile(
                     configPath,
@@ -215,44 +224,65 @@ export default class WorkspaceContext {
 
                 const config = JSON.parse(content)
 
-                let updateTime: Date
-
-                // 默认使用 config 时间
                 const configStat = await fs.stat(configPath)
-                updateTime = configStat.mtime
 
+                let updateTime = configStat.mtime
 
-                // 优先使用 llm.jsonl 时间
                 const llmPath = path.join(
                     sessionsPath,
                     `${id}.llm.jsonl`
                 )
 
                 try {
-
                     const llmStat = await fs.stat(llmPath)
-
                     updateTime = llmStat.mtime
-
                 } catch {
-                    // llm文件不存在，保持config时间
+                    // 保持 config 文件时间
                 }
 
-                return {
+                sessionMap.set(id, {
                     sessionId: id,
                     sessionTitle: config.sessionTitle ?? "Untitled",
-                    updateTime
-                }
+                    updateTime,
+                    parentSessionId: config.parentSessionId,
+                    childSessionIds: config.childSessionIds
+                })
             })
         )
 
+        // 建立父子 Session 关系
+        const sessions = Array.from(sessionMap.values())
+            .filter(session => !session.parentSessionId)
+            .map(session => {
+                const childIds = new Set(session.childSessionIds ?? [])
 
+                // 同时兼容 Child 的 parentSessionId 反向关联
+                for (const child of sessionMap.values()) {
+                    if (child.parentSessionId === session.sessionId) {
+                        childIds.add(child.sessionId)
+                    }
+                }
+
+                return {
+                    sessionId: session.sessionId,
+                    sessionTitle: session.sessionTitle,
+                    updateTime: session.updateTime,
+                    childAgents: Array.from(childIds)
+                        .map(id => sessionMap.get(id))
+                        .filter((child): child is NonNullable<typeof child> => !!child)
+                        .map(child => ({
+                            sessionId: child.sessionId,
+                            sessionTitle: child.sessionTitle
+                        }))
+                }
+            })
+
+        // 按更新时间倒序
         sessions.sort(
             (a, b) =>
                 b.updateTime.getTime() -
                 a.updateTime.getTime()
         )
-
 
         return sessions
     }

@@ -1,3 +1,5 @@
+import agentManager from "../agent/agent-manager.js";
+import type AgentSession from "../agent/agent-session.js";
 import type FileClient from "../clients/file-client.js";
 import type { McpClient } from "../clients/mcp-client.js";
 import type ShellClient from "../clients/shell-client.js";
@@ -21,14 +23,19 @@ export default class ToolManager{
 
         const taskTools = taskClient.toolsSchema().map(tool=>({...tool,name:"task_"+tool.name}));
 
-        const allTools = [...tools,...fileTools,...shellTools,...skillTools,...taskTools];
+        const multiAgentTools = agentManager.schemaTools().map(tool=>({...tool,name:"agent_"+tool.name}));
+
+        const allTools = [...tools,...fileTools,...shellTools,...skillTools,...taskTools,...multiAgentTools];
         return this.mcpToolsToOpenAITools(allTools)
     }
 
     public async callToolWithPrefix(
             toolNameWithPrefix:string,
             aguments:object,
-            options?:{signal?:globalThis.AbortSignal|undefined}
+            options?:{
+                signal?:globalThis.AbortSignal|undefined,
+                agent?:AgentSession
+            }
         ):Promise<any>{
 
         const cancelledResult = JSON.stringify({
@@ -89,6 +96,8 @@ export default class ToolManager{
             return await this.skillClient.runWithName(toolNameWithPrefix.substring("skill_".length),aguments as any);
         }else if(toolNameWithPrefix.startsWith("task_")){            
             return await taskClient.runWithName(toolNameWithPrefix.substring("task_".length),aguments as any);
+        }else if(toolNameWithPrefix.startsWith("agent_")){            
+            return await agentManager.runWithName(toolNameWithPrefix.substring("agent_".length),aguments as any,options?.agent as AgentSession);
         }else{
             return {
                 success: false,

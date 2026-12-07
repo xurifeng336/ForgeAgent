@@ -5,8 +5,9 @@ import type { ToolCallAction } from "./agent-loop.js"
 import path from "node:path"
 import fs from "node:fs/promises"
 import { v4 as uuidv4 } from "uuid"
+import AgentLoop from "./agent-loop.js"
 
-
+export type AgentStatus = "idle" | "running" | "done"
 
 export default class AgentSession {
 
@@ -22,6 +23,8 @@ export default class AgentSession {
 
     private currentMessageSource:MessageSource = "user"
 
+    public agentLoop:AgentLoop ;
+
     activeResponse = {
         isComplete: true,
         completeBuffer: "",
@@ -31,19 +34,42 @@ export default class AgentSession {
     };
 
     private config: {
-        sessionTitle:string|null,
-    } = {
-        sessionTitle: null
+                sessionTitle:string|null|undefined,
+                parentSessionId?:string|null|undefined,
+                childSessionIds?:string[]|undefined,
+                agentStatus?:AgentStatus
+            } = {
+        sessionTitle: null,
+        parentSessionId: null
     }
 
     constructor(
-        private readonly workspacePath: string,
-        public readonly sessionId: string
+        public readonly workspacePath: string,
+        public readonly sessionId: string,
     ) {
+        this.agentLoop = new AgentLoop()
         this.sessionStore = new SessionStore(
             workspacePath,
             sessionId
         )
+
+        let isComplete = this.activeResponse.isComplete;
+        Object.defineProperty(this.activeResponse, "isComplete", {
+            enumerable: true,
+            configurable: false,
+            get() {
+                return isComplete;
+            },
+            set: (value: boolean) => {
+                if (isComplete === value) return;
+
+                isComplete = value;
+
+                this.setAgentStatus(value ? "done" : "running").catch((err: any) => {
+                    console.error("Failed to set agent status:", err);
+                });
+            }
+        });
     }
 
     public setCurrentMessageSource(source:MessageSource|undefined|null){
@@ -57,6 +83,53 @@ export default class AgentSession {
         return this.currentMessageSource;
     }
 
+    public issubAgent():boolean{
+        return this.config.parentSessionId ? true : false;
+    }
+
+    public getChildSessionIds():string[]{
+        return this.config.childSessionIds || [];
+    }
+
+    public async addChildSessionId(childSessionId:string){
+        if(!this.config.childSessionIds){
+            this.config.childSessionIds = [];
+        }
+        if(!this.config.childSessionIds.includes(childSessionId)){
+            this.config.childSessionIds.push(childSessionId);
+            await this.sessionStore.saveConfig(this.config);
+        }
+    }
+
+    public getAgentStatus():AgentStatus{
+        return this.config.agentStatus || "idle";
+    }
+
+    public async setAgentStatus(status:AgentStatus){
+        const needSave = this.config.agentStatus !== status;
+        this.config.agentStatus = status;
+        if(needSave){
+            await this.sessionStore.saveConfig(this.config)
+        }
+    }
+
+    /**
+     * 获取父agent会话 ID
+     */
+    public getParentSessionId():string|null|undefined{
+        return this.config.parentSessionId
+    }
+
+    /**
+     * 设置父agent会话 ID
+     */
+    public async setParentSessionId(parentSessionId:string|null|undefined){
+        const needSave = this.config.parentSessionId !== parentSessionId
+        this.config.parentSessionId = parentSessionId;
+        if(needSave){
+            await this.sessionStore.saveConfig(this.config)
+        }
+    }
 
     public getSessionTitle():string|null|undefined{
         return this.config.sessionTitle

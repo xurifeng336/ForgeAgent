@@ -10,6 +10,7 @@ import type { ChatCompletionCreateParamsStreaming } from "openai/resources";
 import ShellClient from "../clients/shell-client.js";
 import { RESOURCES_DIR } from "../utils/path-utils.js";
 import taskClient from "../clients/task-client.js";
+import agentManager from "./agent-manager.js";
 
 export type ToolCallAction = {
     index?: number
@@ -23,7 +24,7 @@ export type ToolCallAction = {
 }
 
 
-class AgentLoop {
+export default class AgentLoop {
 
     private async callActions(workSpaceContext:WorkspaceContext,actions:ToolCallAction[],session:AgentSession,responseCompleteHooks: Array<() => Promise<void>>):Promise<{role:"tool",tool_call_id:string,content:string}[]>{
         const results:{role:"tool",tool_call_id:string,content:string}[] = []
@@ -42,7 +43,7 @@ class AgentLoop {
                 }else{
 
                     const args = JSON.parse(action.function.arguments)
-                    if(!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length === 0){
+                    if(!args || typeof args !== "object" || Array.isArray(args)){
                         throw new Error("工具调用参数为空或无效，禁止执行。");
                     }
                     
@@ -63,7 +64,10 @@ class AgentLoop {
                     let res = await workSpaceContext.toolManager.callToolWithPrefix(
                                                                     action.function.name,
                                                                     args,
-                                                                    {signal:session.activeResponse.abortController?.signal}
+                                                                    {
+                                                                        signal:session.activeResponse.abortController?.signal,
+                                                                        agent:session
+                                                                    }
                                                                 );
                     res = res || {success:false,message:"工具已执行，但未返回结果。"}
                     content = JSON.stringify(res);
@@ -75,7 +79,7 @@ class AgentLoop {
                 })
             }
             results.push({"role":"tool",tool_call_id:action.id||'',content})
-            console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
+            // console.log(`\n\ntool call -> action：${JSON.stringify(action)} \n----------------> res:\n${content}\n`)
         }
         return results
     }  
@@ -129,7 +133,27 @@ class AgentLoop {
     }
   
 
-    async run(agentContext:{ message:UserMessage, workSpaceContext:WorkspaceContext,session:AgentSession } ){
+    childReplyPeddingMessages:string[] = []
+    waitingChild = {
+        resolve: undefined as (() => void) | undefined
+    };
+
+    async onChildAgentReply( result:string, session:AgentSession){
+        if(!session.issubAgent()){
+            this.childReplyPeddingMessages.push(result)
+            const resolve = this.waitingChild.resolve;
+            this.waitingChild.resolve = undefined;
+            resolve?.();
+        }
+    }
+    
+
+    async run(agentContext:{ 
+                             message:UserMessage, 
+                             workSpaceContext:WorkspaceContext,
+                             session:AgentSession 
+                           } ){
+
         // 回复完成后，要执行的钩子函数
         const responseCompleteHooks: Array<() => Promise<void>> = [];
 
@@ -143,11 +167,19 @@ class AgentLoop {
             return;
         }
 
+        const activeResponse = agentContext.session.activeResponse;
+        activeResponse.isComplete = false;
+        activeResponse.stopRequest = false;
+        activeResponse.abortController = new AbortController();
+        activeResponse.completeBuffer = "";
+        activeResponse.replyUUID = uuidv4();
+        // 本轮未被释放的工具调用数 (已执行，未释放)
+        let theRoundUnreleasedToolCount = 0
+        let frontBuffer = ""
+
+
         // 设置当前任务消息来源
         agentContext.session.setCurrentMessageSource(agentContext.message.source)
-
-        const activeResponse = agentContext.session.activeResponse;
-        activeResponse.replyUUID = uuidv4();
 
         // 给前端回复个空字符串，让显示loading
         agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
@@ -165,40 +197,82 @@ class AgentLoop {
         
         
         const systemPrompt = await this.buildSystemPrompt(agentContext.workSpaceContext,agentContext.session);
-        console.log(systemPrompt)
+        // console.log(systemPrompt)
 
         let theRoundLLMMessages:LLMMessage[] = [];
         // 添加系统提示词
         theRoundLLMMessages.push({role:"system",content:systemPrompt});
 
-        // 用户任务才添加历史上下文，定时任务不追加历史上下文
-        if(agentContext.session.getCurrentMessageSource() == "user"){
+        // 定时任务不追加历史上下文，其他来源要添加历史上下文
+        if(agentContext.session.getCurrentMessageSource() !== "scheduled"){
             // 添加历史上下文消息
             theRoundLLMMessages.push(...agentContext.session.getLLMMessages());
-        }
+            // 检查工具调用和结果配对情况，补充丢失的工具调用结果
+            const checkLastToolCallsAndResults = async()=>{
+                    // 从末尾查找最后一条包含 tool_calls 的 assistant 消息
+                    const assistantMessageIndex = theRoundLLMMessages.findLastIndex(
+                        message => message.role === "assistant" && message.tool_calls?.length
+                    );
 
-        // 持久化用户消息
-        await agentContext.session.appendUserMessage(agentContext.message);
+                    if (assistantMessageIndex === -1) return;
+
+                    const assistantMessage = theRoundLLMMessages[assistantMessageIndex];
+
+                    // 当前 assistant 消息中声明的 tool_call ID
+                    const toolCallIds = (assistantMessage as any).tool_calls.map(
+                        (toolCall:any) => toolCall.id
+                    );
+
+                    // 收集该 assistant 消息之后已经返回的工具结果
+                    const returnedToolCallIds = new Set(
+                        theRoundLLMMessages
+                            .slice(assistantMessageIndex + 1)
+                            .filter(message => message.role === "tool")
+                            .map(message => message.tool_call_id)
+                    );
+
+                    // 为缺失的工具结果补充错误消息
+                    for (const toolCallId of toolCallIds) {
+                        if (returnedToolCallIds.has(toolCallId)) continue;
+                        const lostLLM:LLMMessage = {
+                            role: "tool",
+                            tool_call_id: toolCallId,
+                            content: "工具执行异常：程序意外退出，未能获取工具执行结果。"
+                        }
+                        theRoundLLMMessages.push(lostLLM);
+                        await agentContext.session.appendLLMMessage(lostLLM);
+                    }
+            }
+            await checkLastToolCallsAndResults();
+        }
 
         // 添加用户llm消息。并持久化
         const userLLMMessage = await this.buildLLMMessageFromUserMessage(agentContext.message,agentContext.workSpaceContext);
         theRoundLLMMessages.push(userLLMMessage);
         await agentContext.session.appendLLMMessage(userLLMMessage);
 
-
-        activeResponse.isComplete = false;
-        activeResponse.stopRequest = false;
-        activeResponse.abortController = new AbortController();
-        activeResponse.completeBuffer = "";
-        // 本轮未被释放的工具调用数 (已执行，未释放)
-        let theRoundUnreleasedToolCount = 0
+        // 子agent的汇报消息，不持久化用户消息，因为子agent的汇报不出现在右边用户消息展示区
+        if(agentContext.session.getCurrentMessageSource() !== "childAgent"){
+            // 持久化用户消息
+            await agentContext.session.appendUserMessage(agentContext.message);
+        }else{
+            const childReply = agentContext.message.content;
+            // 给前端发送子任务报告结果
+            agentContext.session.emit("message", {
+                uuid: activeResponse.replyUUID,
+                content: childReply,
+                from: "server",
+                complete: false
+            });
+            activeResponse.completeBuffer += childReply;
+            frontBuffer += childReply;
+        }
 
         while(!activeResponse.isComplete){
 
             let toolCallStarted = false;
             let hasPreviousToolCall = false
-            let frontBuffer = ""
-
+            
             let thinkingStarted = false
 
             const toolCalls = new Map<string, ToolCallAction>()
@@ -394,35 +468,136 @@ class AgentLoop {
                         theRoundLLMMessages.push(actionResult)
                         await agentContext.session.appendLLMMessage(actionResult,Array.from(toolCalls.values()));
                     }
+
+                    const childReply = this.childReplyPeddingMessages.shift();
+                    // 收到子 Agent 报告，添加 LLM 继续发送大模型
+                    if (childReply) {
+                        const childReplyLLM = {
+                            role: "user",
+                            content: childReply,
+                        } as LLMMessage;
+
+                        theRoundLLMMessages.push(childReplyLLM);
+                        // 持久化此子agent结果报告 LLM
+                        await agentContext.session.appendLLMMessage(childReplyLLM);
+
+                        // 给前端发送子任务报告结果
+                        agentContext.session.emit("message", {
+                            uuid: activeResponse.replyUUID,
+                            content: childReply,
+                            from: "server",
+                            complete: false
+                        });
+                        activeResponse.completeBuffer += childReply;
+                        frontBuffer += childReply;
+                    }
+
                 }else{
+
                     assistantOut.tool_calls = undefined;
                      // 将最终回复注入上下文。并持久化
                     const resLLM:LLMMessage = assistantOut
                     theRoundLLMMessages.push(resLLM)
                     await agentContext.session.appendLLMMessage(resLLM);
 
-                    // 持久化最终回复，用于查询历史消息
-                    await agentContext.session.appendUserMessage({uuid:activeResponse.replyUUID,
+                    if (agentContext.session.issubAgent()) {
+                        activeResponse.isComplete = true;
+                        activeResponse.stopRequest = false;
+                    } else {
+
+                        let childReply: string | undefined;
+
+                        while (!childReply) {
+                            // 优先消费已收到的子 Agent 报告
+                            childReply = this.childReplyPeddingMessages.shift();
+                            if (childReply) break;
+
+                            // 检查所有子 Agent 是否完成
+                            const childAgentsRes = await agentManager.listChildAgents(
+                                {},
+                                agentContext.session
+                            );
+
+                            // 用户主动结束 或者 所有子 Agent 完成，结束本轮
+                            const allDone = activeResponse.stopRequest || 
+                                            childAgentsRes.childAgents.every(
+                                                childAgent => childAgent.status === "done"
+                                            );
+
+                            if (allDone) {
+                                activeResponse.isComplete = true;
+                                activeResponse.stopRequest = false;
+                                break;
+                            }
+
+                            // 等待子 Agent 消息，最多等待 5 秒
+                            await new Promise<void>((resolve) => {
+                                let timer: NodeJS.Timeout | undefined;
+                                const finish = () => {
+                                    if (timer) {
+                                        clearTimeout(timer);
+                                        timer = undefined;
+                                    }
+                                    if (this.waitingChild.resolve === finish) {
+                                        this.waitingChild.resolve = undefined;
+                                    }
+                                    resolve();
+                                };
+                                this.waitingChild.resolve = finish;
+                                // 注册定时器
+                                timer = setTimeout(finish, 5000);
+                                // 防止注册等待期间消息到达
+                                if (this.childReplyPeddingMessages.length > 0) {
+                                    finish();
+                                }
+                            });
+                        }
+
+                        // 收到子 Agent 报告，继续发送大模型
+                        if (childReply) {
+                            const childReplyLLM = {
+                                role: "user",
+                                content: childReply,
+                            } as LLMMessage;
+
+                            theRoundLLMMessages.push(childReplyLLM);
+                            // 持久化此子agent结果报告 LLM
+                            await agentContext.session.appendLLMMessage(childReplyLLM);
+
+                            // 给前端发送子任务报告结果
+                            agentContext.session.emit("message", {
+                                uuid: activeResponse.replyUUID,
+                                content: childReply,
+                                from: "server",
+                                complete: false
+                            });
+                            activeResponse.completeBuffer += childReply;
+                            frontBuffer += childReply;
+                        }
+                    }
+
+                    if(activeResponse.isComplete){
+                        // 持久化最终回复，用于查询历史消息
+                        await agentContext.session.appendUserMessage({uuid:activeResponse.replyUUID,
                                                                   content:activeResponse.completeBuffer,
                                                                   model,
                                                                   from:"server",
                                                                   complete:true
                                                                  });
-
-                    activeResponse.isComplete = true;
-                    activeResponse.stopRequest = false;
-                    agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
+                        // 给前端发送完成标识符
+                        agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
                                                          content:"",
                                                          from:"server",
                                                          complete:true
                                                         });
                     
-                    // 回复完成，执行所有完成后要执行的钩子
-                    for (const hook of responseCompleteHooks) {
-                        try{
-                            await hook()
-                        }catch(e){
-                            console.error(e);
+                        // 回复完成，执行所有完成后要执行的钩子
+                        for (const hook of responseCompleteHooks) {
+                            try{
+                                await hook()
+                            }catch(e){
+                                console.error(e);
+                            }
                         }
                     }
                 }
@@ -446,6 +621,10 @@ class AgentLoop {
                         })
                     }
                 }
+
+                // if(!agentContext.session.issubAgent()){
+                //     console.log("theReoundLLM",JSON.stringify(theRoundLLMMessages.filter(m=>m.role !== "system"),null,2))
+                // }
 
             }catch(e){
 
@@ -479,10 +658,7 @@ class AgentLoop {
            
         }
 
-        agentContext.session.setRunning(false)
+        agentContext.session.setRunning(activeResponse.isComplete)
     }
 
 }
-
-const agentLoop = new AgentLoop()
-export default agentLoop

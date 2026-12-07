@@ -239,7 +239,7 @@ class MCPConnctor{
         return false;
       }
 
-      const listToolsData = await listToolsRes.json();
+      const listToolsData:any = await listToolsRes.json();
       this.tools = listToolsData.result.tools;                           
       return true;
    }
@@ -283,7 +283,7 @@ class MCPConnctor{
                                                         })
       
       if(toolCallRes.ok){
-        let toolCallData = await toolCallRes.json();
+        let toolCallData:any = await toolCallRes.json();
         return toolCallData;
       }
       return null;

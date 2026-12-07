@@ -23,6 +23,7 @@
             <div style="display: flex;align-items: center;">
 
                 <div :class="currentMode === 'edit' ? 'action_item selected' : 'action_item'" 
+                     style="margin-left: 10px;"
                      v-if="isShowEditIcon()" @click="onModeChange">
                     <span>编辑</span>
                 </div>

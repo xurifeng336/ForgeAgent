@@ -176,6 +176,12 @@ async function deleteSession(session:Session){
     console.log("delete sessionId:",session.sessionId," seleceted:",session.selected)
     if(session.selected){
         prepareNewSession();
+    }else if((session as any).childAgentSessionIds && (session as any).childAgentSessionIds.length > 0){
+        // 删除父 agent ，如果子 agent 当前选中，则清理选中状态
+        const currentSelected = sessions.value.filter(session=>session.selected)[0]
+        if((session as any).childAgentSessionIds.includes(currentSelected.sessionId)){
+            prepareNewSession();
+        }
     }
     await props.spaceClient.fetch({
                             method:"session_delete",
@@ -222,10 +228,11 @@ async function listSessions(){
     sessions.value = sList.flatMap((s:any)=>{
                         return (s.childAgents && s.childAgents.length > 0)
                                 ? [
-                                    {...s,sessionTitle:"↳ "+s.sessionTitle},
+                                    {...s,sessionTitle:"↳ "+s.sessionTitle,childAgentSessionIds:s.childAgents.map((c:any)=>c.sessionId)},
                                     ...s.childAgents.map((child:any) => ({
                                         ...child,
                                         child: true,
+                                        parentSessionId: s.sessionId,
                                         sessionTitle:"• "+child.sessionTitle
                                     }))
                                 ]
@@ -233,7 +240,6 @@ async function listSessions(){
                         })
     sessions.value
             .forEach(session=>session.selected = session.sessionId == sSessionId)
-    console.log("listSessions",JSON.stringify(sessions.value,null,2))
 }
 
 let sessionListTimer:any = null;

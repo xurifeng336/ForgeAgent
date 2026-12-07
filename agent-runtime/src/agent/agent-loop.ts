@@ -257,14 +257,8 @@ export default class AgentLoop {
             await agentContext.session.appendUserMessage(agentContext.message);
         }else{
             const childReply = agentContext.message.content;
-            // 给前端发送子任务报告结果
-            agentContext.session.emit("message", {
-                uuid: activeResponse.replyUUID,
-                content: childReply,
-                from: "server",
-                complete: false
-            });
             activeResponse.completeBuffer += childReply;
+            // 给前端发送子任务报告结果(前端发送都走frontBuffer，尽量不要直接发)
             frontBuffer += childReply;
         }
 
@@ -481,14 +475,8 @@ export default class AgentLoop {
                         // 持久化此子agent结果报告 LLM
                         await agentContext.session.appendLLMMessage(childReplyLLM);
 
-                        // 给前端发送子任务报告结果
-                        agentContext.session.emit("message", {
-                            uuid: activeResponse.replyUUID,
-                            content: childReply,
-                            from: "server",
-                            complete: false
-                        });
                         activeResponse.completeBuffer += childReply;
+                        // 给前端发送子任务报告结果(前端发送都走frontBuffer，尽量不要直接发)
                         frontBuffer += childReply;
                     }
 
@@ -563,15 +551,9 @@ export default class AgentLoop {
                             theRoundLLMMessages.push(childReplyLLM);
                             // 持久化此子agent结果报告 LLM
                             await agentContext.session.appendLLMMessage(childReplyLLM);
-
-                            // 给前端发送子任务报告结果
-                            agentContext.session.emit("message", {
-                                uuid: activeResponse.replyUUID,
-                                content: childReply,
-                                from: "server",
-                                complete: false
-                            });
+                            
                             activeResponse.completeBuffer += childReply;
+                            // 给前端发送子任务报告结果(前端发送都走frontBuffer，尽量不要直接发)
                             frontBuffer += childReply;
                         }
                     }
@@ -621,10 +603,6 @@ export default class AgentLoop {
                         })
                     }
                 }
-
-                // if(!agentContext.session.issubAgent()){
-                //     console.log("theReoundLLM",JSON.stringify(theRoundLLMMessages.filter(m=>m.role !== "system"),null,2))
-                // }
 
             }catch(e){
 

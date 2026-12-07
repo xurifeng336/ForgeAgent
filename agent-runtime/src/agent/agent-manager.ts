@@ -187,12 +187,12 @@ class AgentManager {
 \n\n
 - ${agent.getSessionTitle()} 任务结果：
 
-\`\`\`json
+\`\`\`\`\`json
 ${JSON.stringify({
     taskId: params.taskId,
     result: params.result,
 }, null, 2)}
-\`\`\`
+\`\`\`\`\`
 \n\n
 `;
         // 如果主agent是运行状态，直接汇报，否则启动主agent run，通过message形式触发。

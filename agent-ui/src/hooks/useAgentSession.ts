@@ -1,8 +1,13 @@
 import {computed, ref} from 'vue'
 import SocketClient from '@/utils/socket-client';
 import {eventBus} from '@/pages/agent/event/event-bus';
+import { useMessage } from 'naive-ui';
+
 
 export default function(){
+
+    const message = useMessage();
+
     let logs = ref<{id:number,
                     uuid:string,
                     content:string,
@@ -59,9 +64,14 @@ export default function(){
            eventBus.emit("chat:usage",usageInfo);
         });
 
+        socket.on('runtime:notice', (res: {message:string}) => {
+           message.info(res.message)
+        });
+
         socket.on('disconnect', function() {
           console.log('从session会话断开');
         });
+        
     }
 
     async function sendToSocketIO(msg:{uuid:string,content:string,from:string,complete:boolean}){

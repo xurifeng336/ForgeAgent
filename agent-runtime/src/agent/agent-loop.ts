@@ -158,14 +158,33 @@ export default class AgentLoop {
         const responseCompleteHooks: Array<() => Promise<void>> = [];
 
         if(!agentContext.session.activeResponse.isComplete){
-            agentContext.session.emit("message",{
-                uuid:uuidv4(),
-                content:"对话未结束，不能发起新对话。",
-                from:"server",
-                complete:true
+            agentContext.session.emit("runtime:notice",{
+                "message": "对话未结束，不能发起新对话。"
             })
             return;
         }
+
+        // 设置当前任务消息来源
+        agentContext.session.setCurrentMessageSource(agentContext.message.source)
+        // 如果是用户消息
+        if(agentContext.session.getCurrentMessageSource() === "user"){
+            const socketId = (agentContext.message as any).socketId; 
+            if(socketId){
+                // 先给其他客户端同步这条用户消息，避免多端用户消息不同步的问题
+                agentContext.session.getSockets().forEach(skt =>{
+                    if(skt.id !== socketId){
+                        skt.emit("message",agentContext.message);
+                    }
+                })
+            }
+        }
+        // 定时任务是后台触发的，所以需要给前端同步任务消息
+        if(agentContext.session.getCurrentMessageSource() === "scheduled"){
+            agentContext.session.getSockets().forEach(skt =>{
+                skt.emit("message",agentContext.message);
+            })
+        }
+        
 
         const activeResponse = agentContext.session.activeResponse;
         activeResponse.isComplete = false;
@@ -177,9 +196,6 @@ export default class AgentLoop {
         let theRoundUnreleasedToolCount = 0
         let frontBuffer = ""
 
-
-        // 设置当前任务消息来源
-        agentContext.session.setCurrentMessageSource(agentContext.message.source)
 
         // 给前端回复个空字符串，让显示loading
         agentContext.session.emit("message",{uuid:activeResponse.replyUUID,
@@ -573,14 +589,7 @@ export default class AgentLoop {
                                                          complete:true
                                                         });
                     
-                        // 回复完成，执行所有完成后要执行的钩子
-                        for (const hook of responseCompleteHooks) {
-                            try{
-                                await hook()
-                            }catch(e){
-                                console.error(e);
-                            }
-                        }
+                       
                     }
                 }
 
@@ -636,7 +645,15 @@ export default class AgentLoop {
            
         }
 
-        agentContext.session.setRunning(activeResponse.isComplete)
+        agentContext.session.setRunning(!activeResponse.isComplete)
+        // 回复完成，执行所有完成后要执行的钩子
+        for (const hook of responseCompleteHooks) {
+            try{
+                await hook()
+            }catch(e){
+                console.error(e);
+            }
+        }
     }
 
 }

@@ -1235,12 +1235,8 @@ export default class AgentRunTime {
             session.addSocket(socket)
 
             socket.on('message', async(message) => {
-                // 先给其他客户端同步这条用户消息，避免多端用户消息不同步的问题
-                session.getSockets().forEach(skt =>{
-                    if(skt.id != socket.id){
-                        skt.emit("message",message);
-                    }
-                })
+                // 给 message 补充一个 socketId 让知道是来自哪个socket的
+                message.socketId = socket.id
                 try{
                     await session.agentLoop.run({message:message,workSpaceContext:workspaceContext, session:session})
                 }catch(e){

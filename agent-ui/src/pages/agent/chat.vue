@@ -1,6 +1,6 @@
 <template>
     <div style="display: flex;flex-direction: column;justify-content: space-between;height: 100%;"
-         class="agent_container">
+         class="markdown_container">
         <div style="flex: 1;padding: 0rem 0.8rem;overflow: auto;margin-top: 0.1rem;padding-top: 0.5rem;padding-bottom: 30px;"
              ref="logContainerViewRef"
              @scroll="handleLogsScroll">
@@ -73,11 +73,12 @@ import { ref ,onMounted,onUpdated, onUnmounted, watch} from 'vue'
 import VueMarkdown from 'vue-markdown-render';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/monokai.css'; // 导入高亮主题
-import markdownItKatex from 'markdown-it-katex'
+import markdownItKatex from '@traptitech/markdown-it-katex'
 import 'katex/dist/katex.min.css'
 import AssitantInput from '@/components/AssitantInput.vue';
 import utils from '@/utils/utils';
 import useAgentSession from '@/hooks/useAgentSession';
+import type { PluginSimple } from 'markdown-it';
 
 const props = defineProps<{
     sessionId:string,
@@ -132,8 +133,8 @@ const mdOptions = {
     }
 }
 
-const mdPlugins = [
-  markdownItKatex
+const mdPlugins: PluginSimple[] = [
+    markdownItKatex as unknown as PluginSimple
 ]
 
 function toggleEllipsis(uuid: string) {
@@ -275,7 +276,11 @@ watch(darkTheme,(value)=>{
     .changeThemeCtn .ant-switch-checked{
         background: var(--user-msg-bg);
     }
-    .agent_container {
+    .markdown_container {
+
+        .katex {
+            white-space: normal;
+        }
 
         a {
             color: #9494ed;

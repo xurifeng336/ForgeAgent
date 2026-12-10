@@ -1,5 +1,5 @@
 <template>
-        <div class="thinking_container" style="padding: 5px 20px;">
+        <div class="markdown_container" style="padding: 5px 20px;">
             <VueMarkdown style="height: 100%;overflow: auto" :source="content" :options="mdOptions" :plugins="mdPlugins"/>
         </div>
 </template>
@@ -8,8 +8,9 @@
 import VueMarkdown from 'vue-markdown-render';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/monokai.css'; // 导入高亮主题
-import markdownItKatex from 'markdown-it-katex'
+import markdownItKatex from '@traptitech/markdown-it-katex'
 import 'katex/dist/katex.min.css'
+import type { PluginSimple } from 'markdown-it';
 
 defineProps(['content'])
 
@@ -29,8 +30,8 @@ const mdOptions = {
     }
 }
 
-const mdPlugins = [
-  markdownItKatex
+const mdPlugins: PluginSimple[] = [
+    markdownItKatex as unknown as PluginSimple
 ]
 
 

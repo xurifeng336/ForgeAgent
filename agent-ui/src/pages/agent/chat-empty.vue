@@ -1,6 +1,6 @@
 <template>
     <div style="display: flex;flex-direction: column;justify-content: space-between;height: 100%;"
-         class="thinking_container">
+         class="markdown_container">
         <div style="flex: 1;padding: 0rem 0.8rem;overflow: auto;margin-top: 0.1rem;padding-top: 0.5rem;"
              ref="logContainerViewRef">
              <div v-for="log in mapLogs" style="margin-bottom: 2rem;" class="log-item">
@@ -47,11 +47,12 @@ import { ref ,onMounted, computed,onUpdated, onUnmounted, watch} from 'vue'
 import VueMarkdown from 'vue-markdown-render';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/monokai.css'; // 导入高亮主题
-import markdownItKatex from 'markdown-it-katex'
+import markdownItKatex from '@traptitech/markdown-it-katex'
 import 'katex/dist/katex.min.css'
 import AssitantInput from '@/components/AssitantInput.vue';
 import utils from '@/utils/utils';
 import useAgentSession from '@/hooks/useAgentSession';
+import type { PluginSimple } from 'markdown-it';
 
 const emit = defineEmits<
 {
@@ -148,12 +149,9 @@ const mdOptions = {
     }
 }
 
-const mdPlugins = [
-  markdownItKatex
+const mdPlugins: PluginSimple[] = [
+    markdownItKatex as unknown as PluginSimple
 ]
-
-
-
 
 
 onUpdated(()=>{
@@ -246,129 +244,3 @@ watch(darkTheme,(value)=>{
 })
 
 </script>
-
-<style>
-    .changeThemeCtn .ant-switch-checked{
-        background: var(--user-msg-bg);
-    }
-    .thinking_container {
-        pre {
-            overflow: auto;
-            padding-bottom: 0.7rem;
-            scrollbar-width: none;
-        }
-
-        pre::-webkit-scrollbar {
-           display: none; 
-        }
-
-        pre:has(code.language-json) {
-            padding: 0px;
-            margin: 0px;
-            line-height: initial;
-            background:#3c3c3c;
-            border-radius: 6px;
-            padding-top:5px;
-            padding-bottom: 5px;
-            padding-left: 10px;
-            padding-right: 10px;
-        }
-
-        pre:has(code.language-log) {
-            padding: 10px;
-            background: var(--user-msg-bg);
-            border-radius: 15px;
-            white-space: normal;
-            font-size: small;
-        }
-
-        p code {
-            /* color: #7ea82b; */
-            text-decoration: underline;
-        }
-
-        code {
-            word-break: break-word;
-        }
-
-        code.language-json_tool_result{
-            display: none;
-        }
-
-        table {
-            background: var(--user-msg-bg);
-            border-radius: 0.7rem;
-            padding: 0.5rem;
-            /* 合并单元格边框 */
-            border-collapse: collapse;
-        }
-
-        table th,td {
-            text-align: left;
-            padding: 0.7rem;
-            word-break: break-all; 
-        }
-
-        table thead,tr {
-            vertical-align: top;
-        }
-
-        li table {
-            margin-top: 0.8rem;
-            margin-bottom: 0.8rem;
-        }
-
-        ul,ol {
-            padding-left: 1.15rem;
-        }
-
-        p {
-            white-space: normal;
-            overflow: hidden; /* 隐藏可能溢出的部分 */
-        }
-
-        .model-type{
-            background: var(--user-msg-bg);
-            font-size: 0.5rem;
-            padding: 0.1rem 0.4rem;
-            padding-bottom: 0.2rem;
-            border-radius: 10px;
-        }
-
-        .source_link_div{
-            font-size: 0.8rem;
-            display: inline;
-        }
-
-        .source_link{
-            cursor: pointer;
-            text-decoration: underline;
-            margin-right: 0.4rem;
-        }
-
-        .language-json {
-            white-space: nowrap;
-            font-size: small;
-        }
-
-        blockquote {
-            position: relative;
-            margin: 0;
-            margin-left: 5px;
-            padding-left: 10px;
-        }
-
-        blockquote::before {
-            content: "";
-            position: absolute;
-            left: 0;
-            top: 6px;
-            bottom: 5px;
-            width: 3px;
-            border-radius: 3px;
-            background: #718096;
-        }
-    }
-    
-   
-</style>

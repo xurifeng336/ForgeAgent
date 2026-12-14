@@ -9,6 +9,8 @@ import FileClient from "../clients/file-client.js"
 import ModelProcessorClient from "../clients/model-processor-client.js"
 import mcpClient, { type McpClient } from "../clients/mcp-client.js"
 import skillClient,  { type SkillClient } from "../clients/skill-client.js"
+import type { AgentStatus } from "./agent-session.js"
+import type { Socket } from "socket.io"
 
 export type FileScope = "workspace" | "skills" | null | undefined
 
@@ -29,6 +31,8 @@ export default class WorkspaceContext {
 
     terminals: Map<string, Terminal> = new Map<string, Terminal>()
 
+    private sockets = new Map<string, Socket>()
+
     constructor(workspacePath:string) {
         this.workspacePath = workspacePath
         this.spaceId = uuidv4()
@@ -39,6 +43,14 @@ export default class WorkspaceContext {
         this.modelProccessorClient = new ModelProcessorClient(workspacePath)
         this.fileClient = new FileClient(workspacePath,this.modelProccessorClient)
         this.toolManager = new ToolManager(this.mcpClient,this.skillClient,this.shellClient,this.fileClient)
+    }
+
+    public addSocket(socket: Socket) {
+        this.sockets.set(socket.id, socket)
+    }
+
+    public removeSocket(socket: Socket) {
+        this.sockets.delete(socket.id)
     }
 
     public getFileScopeRootPath(scope:FileScope):string{
@@ -93,89 +105,11 @@ export default class WorkspaceContext {
         return false;
 
     }
-   
-
-    // public async listSessions(): Promise<{sessionId:string,sessionTitle:string,updateTime:Date}[]> {
-    //     const sessionsPath = path.join(
-    //         this.workspacePath,
-    //         ".agent",
-    //         "datas",
-    //         "sessions"
-    //     )
-
-    //     // 确保 sessions 目录存在
-    //     await fs.mkdir(sessionsPath, {
-    //         recursive: true
-    //     })
-
-    //     const files = await fs.readdir(sessionsPath)
-
-    //     const configs = files.filter(
-    //         file => file.endsWith(".config.json")
-    //     )
-
-    //     const sessions = await Promise.all(
-    //         configs.map(async file => {
-
-    //             const configPath = path.join(
-    //                 sessionsPath,
-    //                 file
-    //             )
-
-    //             const id = file.replace(".config.json", "")
-
-    //             const content = await fs.readFile(
-    //                 configPath,
-    //                 "utf-8"
-    //             )
-
-    //             const config = JSON.parse(content)
-
-    //             let updateTime: Date
-
-    //             // 默认使用 config 时间
-    //             const configStat = await fs.stat(configPath)
-    //             updateTime = configStat.mtime
-
-
-    //             // 优先使用 llm.jsonl 时间
-    //             const llmPath = path.join(
-    //                 sessionsPath,
-    //                 `${id}.llm.jsonl`
-    //             )
-
-    //             try {
-
-    //                 const llmStat = await fs.stat(llmPath)
-
-    //                 updateTime = llmStat.mtime
-
-    //             } catch {
-    //                 // llm文件不存在，保持config时间
-    //             }
-
-    //             return {
-    //                 sessionId: id,
-    //                 sessionTitle: config.sessionTitle ?? "Untitled",
-    //                 updateTime
-    //             }
-    //         })
-    //     )
-
-
-    //     sessions.sort(
-    //         (a, b) =>
-    //             b.updateTime.getTime() -
-    //             a.updateTime.getTime()
-    //     )
-
-
-    //     return sessions
-    // }
 
     public async listSessions(): Promise<{
         sessionId: string,
         sessionTitle: string,
+        agentStatus:AgentStatus,
         updateTime: Date,
         childAgents: {
             sessionId: string,
@@ -203,6 +137,7 @@ export default class WorkspaceContext {
         const sessionMap = new Map<string, {
             sessionId: string,
             sessionTitle: string,
+            agentStatus:AgentStatus,
             updateTime: Date,
             parentSessionId?: string,
             childSessionIds?: string[]
@@ -243,6 +178,7 @@ export default class WorkspaceContext {
                 sessionMap.set(id, {
                     sessionId: id,
                     sessionTitle: config.sessionTitle ?? "Untitled",
+                    agentStatus: config.agentStatus ?? "idle",
                     updateTime,
                     parentSessionId: config.parentSessionId,
                     childSessionIds: config.childSessionIds
@@ -267,12 +203,14 @@ export default class WorkspaceContext {
                     sessionId: session.sessionId,
                     sessionTitle: session.sessionTitle,
                     updateTime: session.updateTime,
+                    agentStatus: session.agentStatus,
                     childAgents: Array.from(childIds)
                         .map(id => sessionMap.get(id))
                         .filter((child): child is NonNullable<typeof child> => !!child)
                         .map(child => ({
                             sessionId: child.sessionId,
-                            sessionTitle: child.sessionTitle
+                            sessionTitle: child.sessionTitle,
+                            agentStatus: child.agentStatus,
                         }))
                 }
             })
@@ -287,4 +225,9 @@ export default class WorkspaceContext {
         return sessions
     }
 
+    public notifyClientsUpdateSessionList(){
+        this.sockets.forEach(socket => {
+            socket.emit("session:list:updated", {})
+        })
+    }
 }

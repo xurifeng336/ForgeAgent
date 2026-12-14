@@ -736,6 +736,7 @@ export default class AgentRunTime {
             }
             // Workspace
             let workspaceContext = this.getOrCreateWorkspaceContext(workspacePath as string)
+            workspaceContext.addSocket(socket)
 
             socket.on("terminal", async(msg:{terminalId:string,method:string,data:any}) => {
                 const terminalId = msg.terminalId
@@ -1204,6 +1205,10 @@ export default class AgentRunTime {
                         console.error('安装异常:', error)
                     });
                 }
+            })
+
+            socket.on('disconnect', () => {
+                workspaceContext.removeSocket(socket)
             })
 
             // 所有服务端都注册完了，给客户端发送connected

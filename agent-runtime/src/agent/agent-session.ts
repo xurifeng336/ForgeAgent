@@ -6,6 +6,7 @@ import path from "node:path"
 import fs from "node:fs/promises"
 import { v4 as uuidv4 } from "uuid"
 import AgentLoop from "./agent-loop.js"
+import { agentRuntime } from "./agent-runtime.js"
 
 export type AgentStatus = "idle" | "running" | "done"
 
@@ -99,6 +100,10 @@ export default class AgentSession {
             this.config.childSessionIds.push(childSessionId);
             await this.sessionStore.saveConfig(this.config);
         }
+
+        // 通知客户端更新 session list
+        const workSpaceContext = agentRuntime.getOrCreateWorkspaceContext(this.workspacePath);
+        workSpaceContext.notifyClientsUpdateSessionList()
     }
 
     public getAgentStatus():AgentStatus{
@@ -111,6 +116,10 @@ export default class AgentSession {
         if(needSave){
             await this.sessionStore.saveConfig(this.config)
         }
+
+        // 通知客户端更新 session list
+        const workSpaceContext = agentRuntime.getOrCreateWorkspaceContext(this.workspacePath);
+        workSpaceContext.notifyClientsUpdateSessionList()
     }
 
     /**

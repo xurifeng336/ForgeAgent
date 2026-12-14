@@ -1,5 +1,5 @@
 #! /bin/bash
 
-VERSION=v1.0.28
+VERSION=v1.0.29
 
 registryUrl=xurifeng521

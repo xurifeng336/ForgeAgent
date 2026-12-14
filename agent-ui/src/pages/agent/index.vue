@@ -156,7 +156,7 @@ import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import DirectoryPicker from './viewer/directory-picker.vue';
 const AgentIndex = defineAsyncComponent(() => import('./agent-index.vue'));
 const SettingsIndex = defineAsyncComponent(() => import('./settings/settings-index.vue'));
-import {agentHttpBaseUrl} from "@/utils/pro-config";
+import {agentHttpBaseUrl, serverMode} from "@/utils/pro-config";
 import { useMessage} from 'naive-ui'
 
 
@@ -181,7 +181,20 @@ const showSettings = ref(false)
 hisWorkspaceList.value = JSON.parse(localStorage.getItem("::hisWorkspaceList") || "[]")
 
 const currentWorkspace =  computed(()=>{
-    return hisWorkspaceList.value.find(w=>w.selected)
+
+    const current =  hisWorkspaceList.value.find(w=>w.selected)
+    if(current) return current;
+
+    if(serverMode === "try"){
+        console.log("体验端，默认返回<ForgeAgent测试>目录")
+        return {
+            name:"ForgeAgent测试",
+            path:"/workspaces/ForgeAgent测试",
+            selected:true
+        }
+    }
+    return undefined;
+
 })
 
 console.log("currentWorkspace:",JSON.stringify(currentWorkspace.value))

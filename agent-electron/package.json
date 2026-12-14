@@ -1,6 +1,6 @@
 {
   "name": "ForgeAgent",
-  "version": "1.6.13",
+  "version": "1.6.15",
   "description": "A minimal Electron application with TypeScript",
   "type": "module",
   "main": "./out/main/index.js",

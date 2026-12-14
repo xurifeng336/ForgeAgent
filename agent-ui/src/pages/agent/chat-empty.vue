@@ -18,16 +18,21 @@
             <div ref="paddingDivRef" style="width: 100%;"></div>
             
         </div>
-        <div style="height: 100%;display: flex;justify-content: center;margin-top: 15%;">
+        <div style="height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: safe center;
+                    padding: 0px 10px;
+                    overflow: auto;">
             <VueMarkdown :source="emptyInfo" :options="mdOptions" :plugins="mdPlugins"/>
         </div>
-        <div style="padding: 0px 5px;">
-            <AssitantInput placeHolder="我是一个工作智能体，可以帮你写代码，做文档，回答问题。"
+        <div style="padding: 0px 5px;margin-block: auto;">
+            <AssitantInput placeHolder="问问 ForgeAgent"
                     :canSend="logs.filter(item=>!item.complete).length==0"
                     :darkTheme="darkTheme"
+                    style=""
                     @sendSocket="sendSocket"/>
         </div>
-      
 
     </div>
     <n-drawer v-model:show="showSourceMd" :placement="utils.isMobile()?'bottom':'right'"  :style="sourceMdDrawerStyle">
@@ -72,16 +77,26 @@ const emit = defineEmits<
 
 
 const emptyInfo = ref(`
-### Forge Agent 是一个面向工作区的智能开发助手，常用技能：
+**ForgeAgent 是一个面向工作区的智能开发助手，集文件处理、内容创作、代码开发与智能协作于一体。**
 
-* 📁 **文件处理**：读取、编辑和管理工作区文件，支持代码、Markdown 及常见 Office 文档。
-* 🖼️ **图片理解**：识别图片中的文字、代码、表格、图表和视觉内容。
-* 💻 **终端操作**：执行命令、运行程序、安装依赖和处理开发环境。
-* 📝 **代码开发**：创建、修改、分析和调试项目代码。
-* 🔧 **工具扩展**：支持 MCP、Skills 等扩展能力。
-* 👀 **文件预览**：支持代码、Markdown、图片、音频及 HTML 等内容预览。
+**常用技能：**
+
+* 📁 **文件管理**：读取、创建、编辑、移动和管理工作区文件，支持代码及常见文档格式。
+* 👀 **文件预览**：支持代码、Markdown、Word、Excel、PowerPoint、PDF、图片、音视频及 HTML 等内容预览。
+* 📄 **Office 文档创作**：生成和编辑 Word、Excel、PowerPoint 文档。
+* 🖼️ **图片理解与生成**：理解图片中的场景、对象及视觉信息，支持根据文字描述生成图片。
+* 🎬 **视频创作**：根据文字描述生成动画短视频。
+* 💻 **终端与代码开发**：执行命令、运行程序、安装依赖，创建、修改和调试项目代码。
+* 🤖 **多 Agent 协作**：创建多个子 Agent，分配任务并行处理复杂工作。
+* ⏰ **定时任务**：通过自然语言创建和管理自动执行任务。
+* 🔧 **能力扩展**：支持 MCP、Skills 等扩展机制，灵活接入外部工具和专业能力。
 
 你可以直接告诉我你想完成什么，我会根据当前工作区选择合适的工具完成任务。
+
+<br>
+<br>
+<br>
+<br>
 
 `)
 

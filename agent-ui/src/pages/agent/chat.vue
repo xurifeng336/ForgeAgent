@@ -47,7 +47,7 @@
         </div>
 
         <div style="padding: 0px 5px;">
-            <AssitantInput placeHolder="我是一个工作智能体，可以帮你写代码，做文档，回答问题。"
+            <AssitantInput placeHolder="问问 ForgeAgent"
                     :canSend="logs.filter(item=>!item.complete).length==0"
                     :darkTheme="darkTheme"
                     :chat-client="chatClient"

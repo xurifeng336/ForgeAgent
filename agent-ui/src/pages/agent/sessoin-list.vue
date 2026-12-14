@@ -48,6 +48,10 @@
                                 @blur="updateSessionTitle(session.sessionId,session.sessionTitle)"
                                 @keyup.enter="updateSessionTitle(session.sessionId,session.sessionTitle)"
                                 />
+                <a-spin :indicator="indicator" 
+                        v-if="session.agentStatus === 'running'"
+                        size="small" 
+                        style="margin-left: 5px;display: inline-flex;"/>
             </div>
         </div>
         <div style="height: 12px;">
@@ -64,6 +68,25 @@ import '@imengyu/vue3-context-menu/lib/vue3-context-menu.css'
 import { h } from 'vue';
 import SvgIcon from './svg-icon.vue'
 import { useModal,NButton,useMessage  } from 'naive-ui'
+import { Loading3QuartersOutlined } from '@ant-design/icons-vue';
+const indicator = h('span', {
+    style: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: '12px',
+        height: '12px',
+    }
+}, [
+    h(Loading3QuartersOutlined, {
+        spin: true,
+        style: {
+            color: '#c8bac7',
+            animationDuration: '2s',
+            fontSize: '10px',
+        }
+    })
+]);
 const modal = useModal()
 
 const message = useMessage()
@@ -73,6 +96,7 @@ type Session = {
     sessionTitle:string,
     editing:boolean,
     selected:boolean,
+    agentStatus?:"idle" | "running" | "done"
  }
 
 function onContextMenu(e: MouseEvent, session: Session) {
@@ -179,7 +203,7 @@ async function deleteSession(session:Session){
     }else if((session as any).childAgentSessionIds && (session as any).childAgentSessionIds.length > 0){
         // 删除父 agent ，如果子 agent 当前选中，则清理选中状态
         const currentSelected = sessions.value.filter(session=>session.selected)[0]
-        if((session as any).childAgentSessionIds.includes(currentSelected.sessionId)){
+        if(currentSelected && (session as any).childAgentSessionIds.includes(currentSelected.sessionId)){
             prepareNewSession();
         }
     }
@@ -228,7 +252,9 @@ async function listSessions(){
     sessions.value = sList.flatMap((s:any)=>{
                         return (s.childAgents && s.childAgents.length > 0)
                                 ? [
-                                    {...s,sessionTitle:"↳ "+s.sessionTitle,childAgentSessionIds:s.childAgents.map((c:any)=>c.sessionId)},
+                                    {...s,sessionTitle:"↳ "+s.sessionTitle,
+                                          childAgentSessionIds:s.childAgents.map((c:any)=>c.sessionId),
+                                    },
                                     ...s.childAgents.map((child:any) => ({
                                         ...child,
                                         child: true,
@@ -251,6 +277,12 @@ onMounted(async()=>{
         sessionListTimer = setInterval(async() => {
             await listSessions()
         }, 1000*30);
+
+        // 服务器主动通知客户端更新 session list
+        props.spaceClient.on("session:list:updated",async()=>{
+            // console.log("session:list:updated.............................."+Date.now())
+            await listSessions()
+        })
     },100)  
 })
 

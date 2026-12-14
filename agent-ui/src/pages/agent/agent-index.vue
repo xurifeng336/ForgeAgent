@@ -170,51 +170,51 @@ function onFileSelected(rPath:string,fileType:"file"|"url" = "file"){
 }
 
 function handlePreviewClick(event: MouseEvent) {
-    const target = event.target
 
+    const target = event.target
     if (!(target instanceof Element)) return
 
-    const link = target.closest<HTMLAnchorElement>(
-        'a[data-preview="file"], a[data-preview="url"]'
-    )
+    const link = target.closest<HTMLAnchorElement>('a');
+    if (!link) return;
 
-    if (!link) return
+    const previewType = link.dataset.preview?.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
+    if (previewType !== 'file' && previewType !== 'url') return;
+
+    let href = link.getAttribute('href')
+    if (!href) return
 
     event.preventDefault()
 
-    const type = link.dataset.preview
-    const value = link.getAttribute('href')
+    href = href.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
 
-    if (!value) return
-
-    if (type === 'file') {
+    if (previewType === 'file') {
         // 取文件名判断是否有后缀
-        const fileName = value.split(/[\\/]/).pop() || ''
+        const fileName = href.split(/[\\/]/).pop() || ''
         if (!/\.[^./\\]+$/.test(fileName)) {
-            console.log('不预览文件夹或无后缀名的路径:', value)
+            console.log('不预览文件夹或无后缀名的路径:', href)
             message.error('不支持预览文件夹或无后缀名的路径')
             return
         }
-        console.log('预览文件:', value)
-        onFileSelected(value)
+        console.log('预览文件:', href)
+        onFileSelected(href)
         // 调用文件预览逻辑
-    } else if (type === 'url') {
-        console.log('预览 URL:', value)
-        if(!/^https?:\/\//i.test(value)) {
+    } else if (previewType === 'url') {
+        console.log('预览 URL:', href)
+        if(!/^https?:\/\//i.test(href)) {
             // 取文件名判断是否有后缀
-            const fileName = value.split(/[\\/]/).pop() || ''
+            const fileName = href.split(/[\\/]/).pop() || ''
             if (!/\.[^./\\]+$/.test(fileName)) {
-                console.log('不预览文件夹或无后缀名的路径:', value)
+                console.log('不预览文件夹或无后缀名的路径:', href)
                 message.error('不支持预览文件夹或无后缀名的路径')
                 return
             }
-            console.log('预览文件:', value)
+            console.log('预览文件:', href)
             // 调用 file 预览逻辑
-            onFileSelected(value,"file")
+            onFileSelected(href,"file")
         }else{
             // 调用 URL 预览逻辑
-            console.log('预览url:', value)
-            onFileSelected(value,"url")
+            console.log('预览url:', href)
+            onFileSelected(href,"url")
         }
     }
 }

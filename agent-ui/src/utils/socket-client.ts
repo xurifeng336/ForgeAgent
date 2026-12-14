@@ -3,7 +3,7 @@ import { agentSocketUrl } from "./pro-config";
 import utils from "./utils";
 
 
-type EventName = "connected" | "disconnect" | "error" | "message" | "terminal" | "chat:usage" | "upgrade" | "thinking" | "runtime:notice"
+type EventName = "connected" | "disconnect" | "error" | "message" | "terminal" | "chat:usage" | "upgrade" | "thinking" | "runtime:notice" | "session:list:updated"
     
 
 export default class SocketClient{
